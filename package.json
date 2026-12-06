@@ -5,6 +5,7 @@
     "lint": "eslint scripts tools",
     "format": "prettier --write index.html style.css styles scripts tools docs/*.md",
     "test:assistant": "node tools/testar-assistente.mjs",
+    "test:assistant-weather": "node tools/testar-assistente-clima.mjs",
     "test:report": "node tools/testar-relatorio.mjs",
     "test:pdf-artifact": "node tools/testar-pdf-artifact.mjs",
     "test:pdf-rain": "node tools/testar-pdf-chuva.mjs",

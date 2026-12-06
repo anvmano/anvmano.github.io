@@ -69,13 +69,13 @@
         });
     }
 
-    async function buscarPorCoordenadas({ latitude, longitude, origem = {} }) {
+    async function buscarPorCoordenadas({ latitude, longitude, origem = {}, horasPrevisao = 13 }) {
         if (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude))) {
             throw new Error("Coordenadas inválidas.");
         }
 
         const [clima, qualidadeAr] = await Promise.all([
-            buscarClima(latitude, longitude),
+            buscarClima(latitude, longitude, horasPrevisao),
             buscarQualidadeAr(latitude, longitude).catch(() => null),
         ]);
 
@@ -166,14 +166,14 @@
         return dados.results || [];
     }
 
-    async function buscarClima(latitude, longitude) {
+    async function buscarClima(latitude, longitude, horasPrevisao) {
         const url = new URL(configuracao().openMeteoForecastUrl);
         url.searchParams.set("latitude", latitude);
         url.searchParams.set("longitude", longitude);
         url.searchParams.set("timezone", "auto");
         url.searchParams.set("timeformat", "unixtime");
         url.searchParams.set("past_hours", "24");
-        url.searchParams.set("forecast_hours", "13");
+        url.searchParams.set("forecast_hours", String(horasPrevisao));
         url.searchParams.set("forecast_days", "15");
         url.searchParams.set("current", "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,pressure_msl,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,uv_index");
         url.searchParams.set("hourly", "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,pressure_msl,precipitation_probability,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,uv_index");
@@ -363,6 +363,11 @@
     function montarPrevisaoCurtoPrazo(porHora) {
         return (porHora?.time || []).map((horario, indice) => ({
             horario,
+            temperatura: numeroOuNulo(porHora?.temperature_2m?.[indice]),
+            sensacaoTermica: numeroOuNulo(porHora?.apparent_temperature?.[indice]),
+            umidade: numeroOuNulo(porHora?.relative_humidity_2m?.[indice]),
+            pressao: numeroOuNulo(porHora?.pressure_msl?.[indice]),
+            pontoOrvalho: numeroOuNulo(porHora?.dew_point_2m?.[indice]),
             probabilidadeChuva: numeroOuNulo(porHora?.precipitation_probability?.[indice]),
             precipitacao: numeroOuNulo(porHora?.precipitation?.[indice]),
             chuva: numeroOuNulo(porHora?.rain?.[indice]),

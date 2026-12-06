@@ -15,8 +15,16 @@
     }
 
     async function responderPerguntaDetalhada(pergunta, contexto) {
+        if (espacoNomes.weather?.isWeatherQuestion(pergunta, contexto.chatMemory)) {
+            return espacoNomes.weather.answerQuestion(pergunta, contexto);
+        }
         const intencao = await espacoNomes.intent.resolveQuestionIntent(pergunta, contexto);
-        const resultado = executarConsulta(contexto, intencao, pergunta);
+        if (intencao.metrics.includes("clima_externo") && espacoNomes.weather) {
+            return espacoNomes.weather.answerQuestion(pergunta, contexto, intencao);
+        }
+        const contextoInterno = contexto.chatMemory?.source === "clima_externo"
+            ? { ...contexto, chatMemory: null } : contexto;
+        const resultado = executarConsulta(contextoInterno, intencao, pergunta);
 
         if (resultado.needsClarification) {
             return {

@@ -716,6 +716,7 @@ function inicializarDashboardInterno() {
             activeTab: ClimateUI.getActiveTabName(),
             selectedDate: dataSelecionada,
             latestData: dadosMaisRecentes,
+            dadosClimaExterno: EstacaoView.obterDadosExternosAtuais?.() || null,
         })
     });
     ClimateAssets.executarQuandoOcioso(() => {

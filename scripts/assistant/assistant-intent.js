@@ -65,7 +65,7 @@
             Schema obrigatório:
             {
             "ambientes": ["estacao" | "sala" | "quarto" | "aquario"] ou [],
-            "metricas": ["temperatura" | "sensacao_termica" | "umidade" | "pressao" | "ciclo_solar" | "aqi" | "iaq" | "qualidade_ar" | "ph" | "tds" | "turbidez" | "co" | "co2" | "acetona" | "alcool" | "amonia" | "tolueno"] ou [],
+            "metricas": ["clima_externo" | "temperatura" | "sensacao_termica" | "umidade" | "pressao" | "ciclo_solar" | "aqi" | "iaq" | "qualidade_ar" | "ph" | "tds" | "turbidez" | "co" | "co2" | "acetona" | "alcool" | "amonia" | "tolueno"] ou [],
             "operacao": "media" | "maxima" | "minima" | "delta" | "tendencia" | "resumo" | "valor" | "ultima_medicao" | "comparar_dias" | "dia_mais_frio" | "dia_mais_quente" | "status_faixa" | "horario_maior_valor" | "horario_menor_valor" | "calendario_dia_maior_valor" | "calendario_dia_menor_valor" | "heatmap_hora_maior_valor" | "heatmap_hora_menor_valor" | "heatmap_semana_maior_valor" | "heatmap_semana_menor_valor" | "solar_maior_duracao_luz" | "solar_menor_duracao_luz" | "solar_tendencia_nascer" | "solar_tendencia_por" | "solar_comparar_nascer" | "solar_comparar_por" | "solar_duracao_dia" ou null,
             "periodo": {
                 "tipo": "data_especifica" | "datas_relativas" | "ultimos_dias" | "ultimas_24h" | "intervalo" | "calendario" | "mes_selecionado" | "semana_selecionada" | "ano_selecionado" ou null,
@@ -86,6 +86,7 @@
             }
 
             Regras:
+            - Perguntas sobre chuva, chance de chover, previsão do tempo ou condições meteorológicas externas usam métrica "clima_externo" e ambiente "estacao". Nunca substitua por umidade/pressão dos sensores internos.
             - "últimos dias", "esses últimos dias" ou frase parecida significa últimos ${DIAS_RECENTES_PADRAO} dias.
             - "últimas 24 horas", "últimas 24h" ou frase parecida deve usar periodo.tipo "ultimas_24h".
             - "dia mais frio" usa menor média diária, exceto se pedir explicitamente menor registro.

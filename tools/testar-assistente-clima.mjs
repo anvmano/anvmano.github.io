@@ -1,0 +1,228 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import path from "node:path";
+import { chromium } from "playwright-core";
+
+const instante = Date.parse("2026-12-06T13:00:00Z");
+class DataTeste extends Date {
+    constructor(...args) { super(...(args.length ? args : [instante])); }
+    static now() { return instante; }
+}
+const estado = { consultas: [], localizacoes: 0, instrucoes: [], probabilidade: 70, umidade: 85, falharApi: false, falharIa: false, negar: false, desatualizado: false, fuso: "America/Sao_Paulo" };
+const contexto = { Date: DataTeste, console, URL, Intl, window: null };
+contexto.window = contexto;
+contexto.ClimateDiagnostics = { depurar() {} };
+contexto.AppConfig = { externalApis: { openMeteoForecastUrl: "https://teste/clima", openMeteoAirQualityUrl: "https://teste/aqi" } };
+contexto.ClimateAIService = { async generateText(instrucao) {
+    if (instrucao.includes("Schema obrigatório")) return "{}";
+    estado.instrucoes.push(instrucao);
+    if (estado.falharIa) throw new Error("IA offline");
+    return "Interpretação da API simulada.";
+} };
+contexto.BrowserLocationService = { async obterLocalizacaoAtual() {
+    estado.localizacoes++;
+    if (estado.negar) throw Object.assign(new Error("Negada"), { codigo: 1 });
+    return { latitude: -23.12345, longitude: -46.54321 };
+} };
+contexto.fetch = async valor => {
+    const url = new URL(valor);
+    if (url.pathname === "/aqi") return { ok: true, json: async () => ({}) };
+    estado.consultas.push(url);
+    if (estado.falharApi) throw new Error("API offline");
+    const inicio = Date.parse("2026-12-05T00:00:00Z") / 1000;
+    const time = Array.from({ length: 17 * 24 }, (_, i) => inicio + i * 3600);
+    const serie = valor => time.map(() => valor);
+    const horarioChuva = Date.parse("2026-12-07T18:00:00Z") / 1000;
+    const dados = {
+        timezone: estado.fuso, current: { time: (instante - (estado.desatualizado ? 7200000 : 0)) / 1000, temperature_2m: 26, relative_humidity_2m: 82, pressure_msl: 1010, precipitation: 0, rain: 0, weather_code: 3 },
+        hourly: { time, temperature_2m: serie(26), apparent_temperature: serie(28), dew_point_2m: serie(23), relative_humidity_2m: serie(estado.umidade), pressure_msl: time.map((_, i) => 1010 - i / 100),
+            precipitation_probability: time.map(t => estado.probabilidade === null ? null : t === horarioChuva ? estado.probabilidade : 20),
+            precipitation: serie(1.2), rain: serie(1), showers: serie(0.2), weather_code: serie(61), cloud_cover: serie(90), wind_speed_10m: serie(12), wind_gusts_10m: serie(20), uv_index: serie(2) },
+        daily: { time: Array.from({ length: 15 }, (_, i) => Date.parse("2026-12-06T03:00:00Z") / 1000 + i * 86400), precipitation_probability_max: Array(15).fill(90), precipitation_sum: Array(15).fill(8) },
+    };
+    return { ok: true, json: async () => dados };
+};
+vm.createContext(contexto);
+const modulos = ["scripts/data/data-utils.js", "scripts/external/external-weather-service.js", ...["config", "format", "metrics", "intent", "planner", "solar", "weather", "query"].map(nome => `scripts/assistant/assistant-${nome}.js`)];
+for (const arquivo of modulos) vm.runInContext(fs.readFileSync(arquivo, "utf8"), contexto, { filename: arquivo });
+const base = { activeTab: "Tab1", selectedDate: "01-01-2020", latestData: {} };
+const responder = (pergunta, extras = {}) => contexto.ClimateAssistant.query.answerQuestionDetailed(pergunta, { ...base, ...extras });
+
+// Sem localização, nenhuma chamada de IA, geolocalização ou clima ocorre antes do consentimento.
+let resposta = await responder("Qual a chance de chuva amanhã às 14h?");
+assert.equal(resposta.result.needsLocation, true);
+assert.equal(estado.consultas.length, 0);
+assert.equal(estado.localizacoes, 0);
+assert.equal(estado.instrucoes.length, 0);
+estado.negar = true;
+resposta = await responder("Vai chover?", { autorizarLocalizacao: true });
+assert.match(resposta.answer, /negado/);
+assert.equal(estado.consultas.length, 0);
+estado.negar = false;
+
+resposta = await responder("Qual a chance de chuva amanhã às 14h?", { autorizarLocalizacao: true });
+assert.equal(resposta.result.periodo.data, "2026-12-07");
+assert.equal(resposta.result.periodo.hora, "14");
+assert.equal(resposta.result.maiorProbabilidadeHoraria, 70);
+assert.equal(resposta.result.coberturaParcial, false);
+const memoriaClima = resposta.result.resolvedIntent;
+assert.equal(resposta.result.previsaoHorariaDia.fimIntervalo.length, 24);
+assert.ok(resposta.result.previsaoHorariaDia.inicioIntervalo.includes("2026-12-07 14:00"));
+assert.equal(resposta.result.previsaoHorariaDia.umidade[0], 85);
+assert.equal(resposta.result.previsaoHorariaDia.pressao[0] > 1000, true);
+for (const campo of ["temperatura", "precipitacao", "nebulosidade", "velocidadeVento", "rajadaVento", "pontoOrvalho"]) assert.equal(resposta.result.previsaoHorariaDia[campo].length, 24);
+const instrucao = estado.instrucoes.at(-1);
+assert.ok(instrucao.includes('"umidade":[85'));
+assert.ok(instrucao.includes('"pressao":['));
+assert.equal(instrucao.includes("-23.12345"), false);
+assert.equal(instrucao.includes("-46.54321"), false);
+assert.equal(instrucao.includes("01-01-2020"), false);
+assert.equal(estado.consultas.at(-1).searchParams.get("forecast_hours"), "360");
+for (const campo of ["relative_humidity_2m", "pressure_msl", "precipitation_probability", "cloud_cover", "wind_speed_10m"]) assert.ok(estado.consultas.at(-1).searchParams.get("hourly").includes(campo));
+
+// A conversa conserva a data e consulta novamente a API, sem pedir a localização outra vez.
+const localizacoes = estado.localizacoes;
+const consultas = estado.consultas.length;
+resposta = await responder("E às 18h?", { chatMemory: resposta.result.resolvedIntent });
+assert.equal(resposta.result.periodo.data, "2026-12-07");
+assert.equal(resposta.result.periodo.hora, "18");
+assert.equal(estado.localizacoes, localizacoes);
+assert.equal(estado.consultas.length, consultas + 1);
+resposta = await responder("Vai chover hoje entre 14h e 18h?");
+assert.equal(resposta.result.periodo.data, "2026-12-06");
+assert.equal(resposta.result.periodo.faixa.start, "14");
+assert.equal(resposta.result.coberturaParcial, false);
+resposta = await responder("Vai chover em 20/12/2026 às 23h?");
+assert.equal(resposta.result.periodo.data, "2026-12-20");
+assert.equal(resposta.result.coberturaParcial, false);
+assert.match((await responder("Vai chover em 21/12/2026?")).answer, /fora da previsão/);
+assert.match((await responder("Vai chover entre 22h e 4h?")).answer, /mesmo dia/);
+
+// Percentual zero é válido; ausência não é convertida em zero e não vai à IA.
+estado.probabilidade = 0;
+resposta = await responder("Chuva amanhã às 14h?");
+assert.equal(resposta.result.maiorProbabilidadeHoraria, 0);
+estado.probabilidade = null;
+const instrucoesAntes = estado.instrucoes.length;
+resposta = await responder("Chuva amanhã às 14h?");
+assert.match(resposta.answer, /não disponibilizou/);
+assert.equal(estado.instrucoes.length, instrucoesAntes);
+estado.probabilidade = 70;
+estado.umidade = null;
+resposta = await responder("Chuva amanhã às 14h?");
+assert.ok(resposta.result.camposAusentes.includes("umidade"));
+assert.equal(resposta.result.previsaoHorariaDia.umidade[0], null);
+estado.umidade = 85;
+estado.falharIa = true;
+resposta = await responder("Chuva amanhã às 14h?");
+assert.match(resposta.answer, /70%/);
+assert.match(resposta.answer, /entre 14h e 15h/);
+assert.doesNotMatch(resposta.answer, /Fonte:|Open-Meteo/i);
+estado.falharIa = false;
+estado.falharApi = true;
+assert.match((await responder("Chuva amanhã?")).answer, /não tenho uma previsão atualizada/);
+estado.falharApi = false;
+estado.desatualizado = true;
+assert.match((await responder("Chuva amanhã?")).answer, /desatualizadas/);
+estado.desatualizado = false;
+
+// Origem já autorizada na Estação evita nova permissão e a janela pública não muda.
+contexto.ClimateAssistant.weather.encerrarSessao();
+const origem = { latitude: -10, longitude: -50, rotulo: "Local da Estação" };
+resposta = await responder("Vai chover hoje?", { dadosClimaExterno: { origem } });
+assert.equal(estado.localizacoes, localizacoes);
+assert.equal(resposta.result.local, "Local da Estação");
+await contexto.ExternalWeatherService.buscarPorCoordenadas(origem);
+assert.equal(estado.consultas.at(-1).searchParams.get("forecast_hours"), "13");
+estado.fuso = "America/Rio_Branco";
+resposta = await responder("Chuva amanhã às 12h?", { dadosClimaExterno: { origem } });
+assert.equal(resposta.result.maiorProbabilidadeHoraria, 70);
+estado.fuso = "America/Sao_Paulo";
+
+// Uma consulta dos sensores não herda horário ou data da previsão externa anterior.
+resposta = await responder("E a temperatura do quarto?", {
+    selectedDate: "06-12-2026", chatMemory: memoriaClima,
+    latestData: { room: { "06-12-2026": { "10-00": { a: { Temperatura: 24 } } } } },
+});
+assert.equal(resposta.result.resolvedIntent.hour, null);
+assert.equal(resposta.result.resolvedIntent.period.dates[0], "06-12-2026");
+assert.equal(resposta.result.resolvedIntent.environments[0].dataKey, "room");
+
+// O dia local pode estar à frente do relógio usado pelos sensores.
+estado.fuso = "Pacific/Kiritimati";
+resposta = await responder("Vai chover amanhã?", { dadosClimaExterno: { origem } });
+assert.equal(resposta.result.periodo.data, "2026-12-08");
+estado.fuso = "America/Sao_Paulo";
+
+// Logout invalida inclusive consultas de localização em andamento e apaga as coordenadas.
+contexto.ClimateAssistant.weather.encerrarSessao();
+let concluirLocalizacao;
+const obterLocalizacao = contexto.BrowserLocationService.obterLocalizacaoAtual;
+contexto.BrowserLocationService.obterLocalizacaoAtual = () => new Promise(resolve => { concluirLocalizacao = resolve; });
+const pendente = responder("Vai chover?", { autorizarLocalizacao: true });
+contexto.ClimateAssistant.weather.encerrarSessao();
+concluirLocalizacao(origem);
+await assert.rejects(pendente, /encerrada com a sessão/);
+contexto.BrowserLocationService.obterLocalizacaoAtual = obterLocalizacao;
+assert.equal((await responder("Vai chover?")).result.needsLocation, true);
+assert.equal(contexto.ClimateAssistant.weather.isWeatherQuestion("E a umidade da sala?", { source: "clima_externo" }), false);
+console.log("Clima: API completa, consentimento, períodos, fuso, ausências, falhas, memória e encerramento de sessão aprovados.");
+
+// UI real em navegador: consentimento explícito, retomada da pergunta e botão acessível no mobile.
+const executavel = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(fs.existsSync);
+const navegador = await chromium.launch({ executablePath: executavel, headless: true });
+try {
+    const pagina = await navegador.newPage({ viewport: { width: 390, height: 844 } });
+    const html = fs.readFileSync("index.html", "utf8").replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "").replace(/<link\b[^>]*>/g, "");
+    await pagina.setContent(html);
+    for (const css of ["tokens", "base", "chat"]) await pagina.addStyleTag({ path: path.resolve(`styles/${css}.css`) });
+    await pagina.exposeFunction("buscarApiSimulada", async url => (await contexto.fetch(url)).json());
+    await pagina.evaluate(agora => {
+        const DataNativa = Date;
+        window.Date = class extends DataNativa {
+            constructor(...args) { super(...(args.length ? args : [agora])); }
+            static now() { return agora; }
+        };
+        window.solicitacoesLocalizacao = 0;
+        Object.defineProperty(navigator, "geolocation", { value: { getCurrentPosition(sucesso) {
+            window.solicitacoesLocalizacao++;
+            sucesso({ coords: { latitude: -23.12345, longitude: -46.54321, accuracy: 20 } });
+        } } });
+        window.fetch = async url => ({ ok: true, json: () => window.buscarApiSimulada(String(url)) });
+        window.AppConfig = { externalApis: { openMeteoForecastUrl: "https://teste/clima", openMeteoAirQualityUrl: "https://teste/aqi" } };
+        window.ClimateAIService = { async generateText(instrucao) {
+            if (instrucao.includes("Schema obrigatório")) return "{}";
+            window.ultimoContextoIa = JSON.parse(instrucao.split("\nDados: ")[1]);
+            return `Previsão interpretada: ${window.ultimoContextoIa.maiorProbabilidadeHoraria}% no intervalo consultado.`;
+        } };
+        document.getElementById("aiChat").hidden = false;
+    }, instante);
+    for (const arquivo of [...modulos, "scripts/external/browser-location-service.js"]) await pagina.addScriptTag({ path: path.resolve(arquivo) });
+    await pagina.addScriptTag({ path: path.resolve("scripts/assistant/assistant-ui.js") });
+    await pagina.evaluate(() => { window.ClimateAssistant.ui.setup({ getContext: () => ({}) }); });
+    await pagina.locator("#aiChatToggle").click();
+    await pagina.locator("#aiChatInput").fill("Vai chover amanhã às 14h?");
+    await pagina.locator("#aiChatSubmit").click();
+    const botao = pagina.getByRole("button", { name: "Usar minha localização", exact: true });
+    await botao.waitFor();
+    assert.equal(await pagina.evaluate(() => window.solicitacoesLocalizacao), 0);
+    const caixa = await botao.boundingBox();
+    assert.ok(caixa.height >= 44 && caixa.x >= 0 && caixa.x + caixa.width <= 390);
+    await botao.focus();
+    await pagina.keyboard.press("Enter");
+    await pagina.getByText("Previsão interpretada: 70% no intervalo consultado.", { exact: true }).waitFor();
+    assert.equal(await pagina.evaluate(() => window.solicitacoesLocalizacao), 1);
+    assert.equal(await pagina.evaluate(() => window.ultimoContextoIa.previsaoHorariaDia.umidade.length), 24);
+    assert.equal(await pagina.locator(".ai-chat__message--user").count(), 1);
+    await pagina.locator("#aiChatInput").fill("E às 18h?");
+    await pagina.locator("#aiChatSubmit").click();
+    await pagina.getByText("Previsão interpretada: 20% no intervalo consultado.", { exact: true }).waitFor();
+    assert.equal(await pagina.evaluate(() => window.ultimoContextoIa.periodo.data), "2026-12-07");
+    assert.equal(await pagina.evaluate(() => window.solicitacoesLocalizacao), 1);
+    await pagina.evaluate(() => window.ClimateAssistant.ui.encerrarSessao());
+    assert.equal(await pagina.locator(".ai-chat__location").count(), 0);
+    console.log("UI: consentimento por botão, teclado, retomada sem duplicação e limpeza aprovados em 390px.");
+} finally {
+    await navegador.close();
+}

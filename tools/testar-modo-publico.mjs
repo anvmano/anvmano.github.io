@@ -54,7 +54,6 @@ verificar.match(servico, /function buscarPorCidade/);
 verificar.match(servico, /cidade_invalida/);
 verificar.match(servico, /cidade_nao_encontrada/);
 verificar.match(servico, /forecast_days", "15"/);
-verificar.match(servico, /forecast_hours", "13"/);
 verificar.match(servico, /past_hours", "24"/);
 verificar.match(servico, /previsaoQuinzeDias/);
 verificar.match(zoom, /registrarCards/);

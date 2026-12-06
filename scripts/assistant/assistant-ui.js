@@ -166,7 +166,7 @@
     }
 
     function renderizarMensagemInicial() {
-        adicionarMensagem("assistant", `Tenho acesso aos dados carregados da estação climática. Escolha um atalho acima ou pergunte algo como:\n${EXEMPLOS_CONVERSA.map(item => `• ${item}`).join("\n")}`);
+        adicionarMensagem("assistant", `Posso analisar os dados da estação e consultar a previsão de chuva pela API. Para o clima externo, solicitarei sua localização se necessário.\n${EXEMPLOS_CONVERSA.map(item => `• ${item}`).join("\n")}\n• Qual a chance de chuva amanhã às 15h?`);
     }
 
     async function aoEnviarFormulario(evento) {
@@ -179,25 +179,27 @@
         await enviarPergunta(pergunta);
     }
 
-    async function enviarPergunta(pergunta) {
+    async function enviarPergunta(pergunta, autorizarLocalizacao = false) {
         if (estaOcupado || !pergunta || !sessaoAtiva) return;
         const geracao = geracaoSessao;
 
         if (!estaAberto) abrirChat();
-        adicionarMensagem("user", pergunta);
+        if (!autorizarLocalizacao) adicionarMensagem("user", pergunta);
         elementos.input.value = "";
         definirOcupado(true);
 
-        const mensagemPensando = adicionarMensagem("assistant", "Analisando os dados carregados...");
+        const mensagemPensando = adicionarMensagem("assistant", autorizarLocalizacao ? "Obtendo localização e consultando a API de clima..." : "Analisando sua pergunta...");
 
         try {
             const contexto = obterContexto ? obterContexto() : {};
             const resultado = await espacoNomes.query.answerQuestionDetailed(pergunta, {
                 ...contexto,
                 chatMemory: memoriaConversa,
+                autorizarLocalizacao,
             });
             if (geracao !== geracaoSessao) return;
             mensagemPensando.textContent = resultado.answer;
+            if (resultado.result?.needsLocation) adicionarAcaoLocalizacao(mensagemPensando, pergunta);
             atualizarMemoriaConversa(pergunta, resultado.result);
         } catch (erro) {
             if (geracao !== geracaoSessao) return;
@@ -206,6 +208,21 @@
         } finally {
             if (geracao === geracaoSessao) definirOcupado(false);
         }
+    }
+
+    function adicionarAcaoLocalizacao(mensagem, pergunta) {
+        const botao = document.createElement("button");
+        botao.type = "button";
+        botao.className = "ai-chat__location";
+        botao.textContent = "Usar minha localização";
+        botao.addEventListener("click", () => {
+            if (estaOcupado) return;
+            elementos.close?.focus({ preventScroll: true });
+            botao.remove();
+            enviarPergunta(pergunta, true);
+        });
+        mensagem.appendChild(botao);
+        elementos.messages.scrollTop = elementos.messages.scrollHeight;
     }
 
     function atualizarMemoriaConversa(pergunta, resultado) {
@@ -220,6 +237,8 @@
             period: intencao.period || null,
             hour: intencao.hour || null,
             hourRange: intencao.hourRange || null,
+            source: intencao.source || null,
+            weatherDate: intencao.weatherDate || null,
         };
     }
 
@@ -233,6 +252,7 @@
         elementos.quickActions?.forEach(botao => {
             botao.disabled = valor;
         });
+        elementos.messages?.querySelectorAll(".ai-chat__location").forEach(botao => { botao.disabled = valor; });
     }
 
     function adicionarMensagem(papel, texto) {
@@ -254,6 +274,7 @@
         if (elementos.input) elementos.input.value = "";
         focoAnterior = null;
         memoriaConversa = null;
+        espacoNomes.weather?.encerrarSessao();
         definirOcupado(false);
     }
 

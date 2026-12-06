@@ -194,7 +194,8 @@ body.ai-chat-scroll-locked {
     display: none;
 }
 
-.ai-chat__quick-actions button {
+.ai-chat__quick-actions button,
+.ai-chat__location {
     min-height: 44px;
     border: 1px solid rgba(56, 189, 248, 0.22);
     border-radius: var(--radius-sm);
@@ -206,15 +207,23 @@ body.ai-chat-scroll-locked {
     transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
 }
 
-.ai-chat__quick-actions button:hover {
+.ai-chat__quick-actions button:hover,
+.ai-chat__location:hover {
     border-color: rgba(125, 211, 252, 0.5);
     color: #f0f9ff;
     background: rgba(14, 165, 233, 0.16);
 }
 
-.ai-chat__quick-actions button:disabled {
+.ai-chat__quick-actions button:disabled,
+.ai-chat__location:disabled {
     opacity: 0.55;
     cursor: wait;
+}
+
+.ai-chat__location {
+    display: block;
+    margin-top: 10px;
+    padding: 8px 12px;
 }
 
 .ai-chat__messages {
