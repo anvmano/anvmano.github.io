@@ -8,7 +8,8 @@
     let carregamentoApp = null;
     let carregamentoDatabase = null;
     let carregamentosPendentes = 0;
-    let appCheckInicializado = false;
+    let carregamentoAppCheck = null;
+    let verificacaoAppCheck = null;
 
     function definirCarregamento(estaCarregando) {
         const elementoDom = document.getElementById("loadingBar");
@@ -62,29 +63,47 @@
 
     async function garantirAppCheckInicializado() {
         await inicializarServico();
-        return inicializarAppCheckSeConfigurado();
+        if (!verificacaoAppCheck) {
+            verificacaoAppCheck = verificarAppCheck().finally(() => { verificacaoAppCheck = null; });
+        }
+        return verificacaoAppCheck;
+    }
+
+    async function verificarAppCheck() {
+        if (!carregamentoAppCheck) {
+            carregamentoAppCheck = inicializarAppCheckSeConfigurado().catch(erro => {
+                carregamentoAppCheck = null;
+                throw erro;
+            });
+        }
+        const { instancia, obterToken } = await carregamentoAppCheck;
+        // O método público rejeita falhas; o SDK da IA pode enviar um token substituto inválido.
+        const resultado = await obterToken(instancia);
+        if (typeof resultado?.token !== "string" || !resultado.token.trim()) {
+            throw Object.assign(new Error("App Check não retornou um token válido."), { code: "appCheck/token-error" });
+        }
     }
 
     async function inicializarAppCheckSeConfigurado() {
         const configuracao = window.AppConfig.firebase;
-        // App Check fica sob demanda para evitar carregar reCAPTCHA antes de recursos protegidos, como a IA.
-        if (appCheckInicializado || !configuracao.recaptchaEnterpriseSiteKey || !configuracao.appCheckUrl || ehHostLocal()) return;
-
-        try {
-            const { initializeAppCheck, ReCaptchaEnterpriseProvider } = await import(configuracao.appCheckUrl);
-            initializeAppCheck(aplicacao, {
-                provider: new ReCaptchaEnterpriseProvider(configuracao.recaptchaEnterpriseSiteKey),
-                isTokenAutoRefreshEnabled: true,
-            });
-            appCheckInicializado = true;
-        } catch (erro) {
-            window.ClimateDiagnostics?.depurar("App Check não foi inicializado.", erro);
+        if (!configuracao.recaptchaEnterpriseSiteKey || !configuracao.appCheckUrl) {
+            throw Object.assign(new Error("App Check não está configurado para a IA."), { code: "appCheck/configuration-error" });
         }
+        if (ehHostLocal() && !window.FIREBASE_APPCHECK_DEBUG_TOKEN) {
+            throw Object.assign(new Error("Configure um token de depuração do App Check para testar a IA localmente."), { code: "appCheck/debug-required" });
+        }
+        // Continua sob demanda: a navegação pública não solicita verificação nem carrega reCAPTCHA.
+        const { initializeAppCheck, ReCaptchaEnterpriseProvider, getToken } = await import(configuracao.appCheckUrl);
+        const instancia = initializeAppCheck(aplicacao, {
+            provider: new ReCaptchaEnterpriseProvider(configuracao.recaptchaEnterpriseSiteKey),
+            isTokenAutoRefreshEnabled: true,
+        });
+        return { instancia, obterToken: getToken };
     }
 
     function ehHostLocal() {
         const nomeHost = window.location.hostname;
-        return nomeHost === "localhost" || nomeHost === "127.0.0.1" || nomeHost === "::1";
+        return ["localhost", "127.0.0.1", "::1", "[::1]"].includes(nomeHost);
     }
 
     function escutarCaminho(caminho, aoReceberDados, aoOcorrerErro) {

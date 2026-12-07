@@ -204,7 +204,8 @@
         } catch (erro) {
             if (geracao !== geracaoSessao) return;
             window.ClimateDiagnostics?.depurar("Falha no chat com IA.", erro);
-            mensagemPensando.textContent = "Não consegui consultar a IA agora. Verifique se o Firebase AI Logic e o App Check estão configurados para este domínio.";
+            mensagemPensando.textContent = window.ClimateAIService?.getErrorMessage?.(erro)
+                || "Não consegui consultar a IA agora. Verifique se o Firebase AI Logic e o App Check estão configurados para este domínio.";
         } finally {
             if (geracao === geracaoSessao) definirOcupado(false);
         }

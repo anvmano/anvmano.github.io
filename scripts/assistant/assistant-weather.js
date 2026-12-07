@@ -115,8 +115,10 @@ Dados: ${JSON.stringify(resultado)}`;
             try {
                 answer = await window.ClimateAIService.generateText(instrucao);
             } catch (erro) {
-                window.ClimateDiagnostics?.depurar("Previsão disponível; interpretação da IA indisponível.", erro);
-                answer = formatarRespostaLocal(resultado);
+                window.ClimateDiagnostics?.depurar("Previsão disponível; interpretação da IA não realizada.", { codigo: erro?.code || "ai/unknown" });
+                const mensagemErro = window.ClimateAIService?.getErrorMessage?.(erro)
+                    || "Não foi possível obter a interpretação da IA nesta consulta. Tente novamente.";
+                answer = `${formatarRespostaLocal(resultado)}\n${mensagemErro}`;
             }
             conferirSessao();
             return { answer, result: resultado };
@@ -168,7 +170,7 @@ Dados: ${JSON.stringify(resultado)}`;
         const periodo = resultado.periodo;
         const horario = periodo.hora !== null ? `, entre ${periodo.hora}h e ${Number(periodo.hora) + 1}h`
             : periodo.faixa ? `, entre ${periodo.faixa.start}h e ${periodo.faixa.end}h` : "";
-        return `${resultado.local}: maior chance horária de precipitação de ${resultado.maiorProbabilidadeHoraria}% em ${paraDataFirebase(periodo.data).replaceAll("-", "/")}${horario} (${resultado.fusoHorario}).${resultado.coberturaParcial ? " Cobertura parcial do período." : ""}${resultado.camposAusentes.length ? ` Dados indisponíveis: ${resultado.camposAusentes.join(", ")}.` : ""}\nAtualização: ${new Date(resultado.referenciaAtual).toLocaleString("pt-BR", { timeZone: resultado.fusoHorario })}. A interpretação detalhada da IA está indisponível no momento.`;
+        return `${resultado.local}: maior chance horária de precipitação de ${resultado.maiorProbabilidadeHoraria}% em ${paraDataFirebase(periodo.data).replaceAll("-", "/")}${horario} (${resultado.fusoHorario}).${resultado.coberturaParcial ? " Cobertura parcial do período." : ""}${resultado.camposAusentes.length ? ` Dados indisponíveis: ${resultado.camposAusentes.join(", ")}.` : ""}\nAtualização: ${new Date(resultado.referenciaAtual).toLocaleString("pt-BR", { timeZone: resultado.fusoHorario })}. Previsão exibida sem interpretação da IA.`;
     }
 
     function encerrarSessao() {
