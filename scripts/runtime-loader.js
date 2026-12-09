@@ -19,7 +19,7 @@
         "scripts/assistant/assistant-metrics.js?v=20261023-2",
         "scripts/assistant/assistant-intent.js?v=20261209-1",
         "scripts/assistant/assistant-planner.js?v=20261209-1",
-        "scripts/assistant/assistant-weather.js?v=20261209-1",
+        "scripts/assistant/assistant-weather.js?v=20261209-2",
         "scripts/assistant/assistant-query.js?v=20261206-1",
         "scripts/assistant/assistant-ui.js?v=20261206-2",
     ];
