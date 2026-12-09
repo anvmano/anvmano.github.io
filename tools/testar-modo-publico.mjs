@@ -71,6 +71,7 @@ verificar.match(html, /id="publicSearchStatus"[^>]*role="status"[^>]*aria-live="
 verificar.match(html, /id="publicResults"[^>]*aria-busy="false"/);
 verificar.match(html, /id="publicSearchModeCep"[^>]*aria-pressed="true"/);
 verificar.match(html, /id="publicSearchModeCity"[^>]*aria-pressed="false"/);
+verificar.match(html, /id="publicSearchModeCoordinate"[^>]*aria-pressed="false"[^>]*>Coordenada</);
 verificar.match(html, /id="publicSearchInput"[^>]*inputmode="numeric"/);
 verificar.match(html, /id="publicCityResults"[^>]*hidden/);
 

@@ -45,7 +45,7 @@
             aiUrl: `https://www.gstatic.com/firebasejs/${versaoSdkFirebase}/firebase-ai.js`,
             html2canvasUrl: "https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js",
             jsPdfUrl: "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
-            recaptchaEnterpriseSiteKey: "6Le5eg0tAAAAAAtn_VdxKOV82oq1sNr2tJlFiULj",
+            recaptchaEnterpriseSiteKey: "6Le5eg0tAAAAAEtn_VdxK0V82oq1sNr2tJlFiULj",
             aiModel: "gemini-3.5-flash-lite",
             options: {
                 apiKey: "AIzaSyD5gYEvLzvZItMrXGRlNbhfOPgNMj756_I",

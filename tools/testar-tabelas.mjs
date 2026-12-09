@@ -44,7 +44,15 @@ try {
 
     const arquivoBaixado = pagina.waitForEvent("download");
     await pagina.locator("[data-table-csv]").click();
-    verificar.match((await arquivoBaixado).suggestedFilename(), /estacao-climatica-\d{2}-\d{2}-\d{4}\.csv/);
+    const download = await arquivoBaixado;
+    verificar.match(download.suggestedFilename(), /estacao-climatica-\d{2}-\d{2}-\d{4}\.csv/);
+    const csv = arquivos.readFileSync(await download.path(), "utf8");
+    verificar.deepEqual(csv.split("\r\n"), [
+        '\uFEFF"Data";"Hora";"Temperatura"',
+        '"16/08/2026";"10:00";"24.00°C"',
+        '"";"11:00";"25.00°C"',
+        '"";"12:00";"26.00°C"',
+    ]);
 
     await pagina.evaluate(() => {
         const mapa = document.getElementById("mapaTeste");

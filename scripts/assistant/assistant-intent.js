@@ -228,7 +228,6 @@
             return temComparacaoDiasExplicita(perguntaNormalizada) ? "comparar_dias" : "delta";
         }
         if (temIntencaoUltimaMedicao(perguntaNormalizada) || operacao === "valor") return "ultima_medicao";
-        if (operacao && operacao !== "resumo") return operacao;
         if (operacao) return operacao;
         return "resumo";
     }
@@ -828,6 +827,7 @@
     espacoNomes.intent = {
         resolveQuestionIntent: resolverIntencaoPergunta,
         resolvePeriodDates: resolverDatasPeriodo,
+        temIntencaoUltimaMedicao,
     };
 
     window.ClimateAssistant = espacoNomes;

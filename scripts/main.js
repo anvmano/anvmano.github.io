@@ -443,6 +443,7 @@ function configurarIndicadorAstronomico() {
     if (temporizadorIndicadorAstronomico) clearInterval(temporizadorIndicadorAstronomico);
     temporizadorIndicadorAstronomico = setInterval(() => {
         atualizarIndicadorAstronomico();
+        ClimateSolar.atualizarRelogiosSolares?.();
         if (!modoPublicoAtivo && dashboardInternoInicializado) {
             EstacaoView.renderSummary(dadosMaisRecentes, dataSelecionada);
             ClimateAqi.update(dadosMaisRecentes.livingRoom);
@@ -716,7 +717,8 @@ function inicializarDashboardInterno() {
             activeTab: ClimateUI.getActiveTabName(),
             selectedDate: dataSelecionada,
             latestData: dadosMaisRecentes,
-            dadosClimaExterno: EstacaoView.obterDadosExternosAtuais?.() || null,
+            dadosClimaExterno: EstacaoView.obterDadosExternosAtuais?.()
+                || { origem: EstacaoView.obterPontoConsultaClima?.() || null },
         })
     });
     ClimateAssets.executarQuandoOcioso(() => {

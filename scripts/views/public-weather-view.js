@@ -77,7 +77,12 @@
     let ultimaConsultaExibida = null;
     let modoBusca = "cep";
     let fusoHorarioConsulta;
-    const valoresBusca = { cep: "", cidade: "" };
+    const valoresBusca = { cep: "", cidade: "", coordenada: "" };
+    const modosBusca = {
+        cep: { botao: "btnModoCep", rotulo: "CEP", exemplo: "00000-000", teclado: "numeric", completar: "postal-code", limite: 9 },
+        cidade: { botao: "btnModoCidade", rotulo: "Cidade", exemplo: "Ex.: Campinas, SP", teclado: "search", completar: "address-level2", limite: 80 },
+        coordenada: { botao: "btnModoCoordenada", rotulo: "Latitude e longitude", exemplo: "Ex.: -23.5505, -46.6333", teclado: "text", completar: "off", limite: 100 },
+    };
 
     function configurarModulo({ onLogin: aoEntrar, onLogout: aoSair, getUsuario: obterUsuario, isOwner: ehProprietario } = {}) {
         elementos = obterElementos();
@@ -91,8 +96,9 @@
             await buscarPorEntrada();
         });
         elementos.btnLocalizacao?.addEventListener("click", buscarPorLocalizacao);
-        elementos.btnModoCep?.addEventListener("click", () => alterarModoBusca("cep"));
-        elementos.btnModoCidade?.addEventListener("click", () => alterarModoBusca("cidade"));
+        for (const [modo, { botao }] of Object.entries(modosBusca)) {
+            elementos[botao]?.addEventListener("click", () => alterarModoBusca(modo));
+        }
         elementos.entradaBusca?.addEventListener("input", evento => {
             if (modoBusca === "cep") aplicarMascaraCep(evento.currentTarget);
             limparErroBusca();
@@ -155,8 +161,17 @@
             return;
         }
 
-        const cep = elementos.entradaBusca?.value;
-        await executarBusca(() => window.ExternalWeatherService.buscarPorCep(cep), { marcarEntradaEmErro: true });
+        const valor = elementos.entradaBusca?.value;
+        if (modoBusca === "coordenada") {
+            const ponto = window.BrowserLocationService.interpretarCoordenadas(valor);
+            if (!ponto) {
+                marcarErroBusca("Informe latitude e longitude válidas, em graus decimais ou em graus, minutos e segundos.");
+                return;
+            }
+            await executarBusca(() => consultarPonto(ponto, "coordenadas", "Ponto informado por coordenadas"));
+            return;
+        }
+        await executarBusca(() => window.ExternalWeatherService.buscarPorCep(valor), { marcarEntradaEmErro: true });
     }
 
     async function pesquisarPorCidade() {
@@ -197,16 +212,12 @@
     async function buscarPorLocalizacao() {
         await executarBusca(async () => {
             const localizacao = await window.BrowserLocationService.obterLocalizacaoAtual();
-            return window.ExternalWeatherService.buscarPorCoordenadas({
-                latitude: localizacao.latitude,
-                longitude: localizacao.longitude,
-                origem: {
-                    tipo: "localizacao",
-                    rotulo: "Localização atual",
-                    precisao: localizacao.precisao,
-                },
-            });
+            return consultarPonto(localizacao, "localizacao", "Localização atual");
         });
+    }
+
+    function consultarPonto({ latitude, longitude, precisao }, tipo, rotulo) {
+        return window.ExternalWeatherService.buscarPorCoordenadas({ latitude, longitude, origem: { tipo, rotulo, precisao } });
     }
 
     async function executarBusca(busca, { marcarEntradaEmErro = false } = {}) {
@@ -241,12 +252,15 @@
         } else {
             window.ClimateDiagnostics?.erro("Falha técnica na consulta pública.", erro);
         }
-        if (marcarEntradaEmErro) marcarErroBusca(erro.message);
-        renderizarMensagem(erro.message || "Não foi possível carregar os dados públicos.", "error");
+        const mensagem = erro.codigo === "localizacao_imprecisa"
+            ? "A localização ficou imprecisa. Selecione Coordenada para informar o ponto exato."
+            : erro.message || "Não foi possível carregar os dados públicos.";
+        if (marcarEntradaEmErro) marcarErroBusca(mensagem);
+        renderizarMensagem(mensagem, "error");
     }
 
     function renderizarEstadoInicial() {
-        renderizarMensagem("Informe um CEP, pesquise uma cidade ou permita a localização para ver os dados climáticos.", "empty");
+        renderizarMensagem("Consulte o clima por CEP, cidade, coordenada ou pela localização do navegador.", "empty");
         renderizarContextoAstronomico(null);
     }
 
@@ -271,12 +285,20 @@
     }
 
     async function renderizarDados(dados, idBusca = sequenciaBusca) {
-        await window.ClimateAssets.carregarChart();
+        const [, cicloLocal] = await Promise.all([
+            window.ClimateAssets.carregarChart(),
+            window.ClimateSolar.calcularCicloLocal(dados.origem, undefined, dados.fusoHorario),
+        ]);
         if (idBusca !== sequenciaBusca) return false;
+        if (cicloLocal) {
+            dados.ciclosSolares = { ...dados.ciclosSolares, [cicloLocal.dia]: cicloLocal.eventos };
+            if (cicloLocal.dia === dados.dataLocal) dados.cicloSolar = cicloLocal.eventos;
+        }
         fusoHorarioConsulta = dados.fusoHorario;
         window.ClimateCharts.registerComfortBand();
         const insights = analisarDadosPublicos(dados);
         const atualidade = calcularAtualidade(dados.atualizadoEm);
+        const buscaAproximada = ["cep", "cidade"].includes(dados.origem.tipo);
         limparGraficos();
 
         elementos.publicResults.innerHTML = `
@@ -284,6 +306,7 @@
                 <div>
                     <span>${escaparHtml(dados.origem.rotulo)}</span>
                     <strong>Atualizado ${formatarDataHora(dados.atualizadoEm)} · ${atualidade.rotulo}</strong>
+                    ${buscaAproximada ? "<span>Local aproximado. Selecione Coordenada para consultar um ponto exato.</span>" : ""}
                 </div>
                 <button class="public-change-location" type="button">Alterar local</button>
             </div>
@@ -304,14 +327,18 @@
                 ${cardCanvas("publicChartFeelsLike", "Sensação Térmica", "Sensação térmica externa")}
                 ${cardCanvas("publicChartHumidity", "Umidade", "Umidade externa")}
                 ${cardCanvas("publicChartPressure", "Pressão", "Pressão externa")}
-                ${cardCanvas("publicChartRainPrecipitation", "Precipitação · 24h anteriores + próximas 12h", "Precipitação observada e prevista")}
+                ${cardCanvas("publicChartRainPrecipitation", "Precipitação · 24h anteriores + próximas 12h", "Estimativa e previsão de precipitação")}
                 ${cardCanvas("publicChartRainProbability", "Chance de chuva · 24h anteriores + próximas 12h", "Probabilidade de chuva")}
             </div>
             ${montarSecaoPrevisaoQuinzeDias(dados.previsaoQuinzeDias)}
             <div class="chart-card chart-card--wide" id="public-solar-container">
                 <span class="chart-label">Ciclo Solar do Dia</span>
                 <span class="chart-card__meta-chip" id="publicSolarDuration" hidden></span>
-                <canvas aria-label="Ciclo solar público" class="plot plot--solar-day" id="publicChartSolar" role="img"></canvas>
+                <div class="solar-day-chart">
+                    <canvas aria-label="Ciclo solar público" class="plot plot--solar-day" id="publicChartSolar" role="img"></canvas>
+                </div>
+                <div class="solar-day-strip" hidden></div>
+                <div id="publicSolarMap" class="solar-map-slot"></div>
             </div>
         `;
 
@@ -336,7 +363,8 @@
         renderizarGraficoLinha("publicChartPressure", janelaGraficos, "pressao", "Pressão", "hPa", window.AppConfig.colors.amber);
         renderizarGraficoChuva(dados);
         renderizarPrevisaoQuinzeDias(dados.previsaoQuinzeDias);
-        renderizarGraficoSolar(dados.cicloSolar);
+        renderizarGraficoSolar(cicloLocal?.eventos || dados.cicloSolar, cicloLocal?.dia || dados.dataLocal, dados.fusoHorario);
+        window.SolarMap?.atualizar(document.getElementById("publicSolarMap"), dados.origem, dados.fusoHorario, cicloLocal);
         window.ClimateZoom?.registrarCards?.(elementos.publicResults, {
             chartInstances: graficos,
             getZoomOptions: obterOpcoesZoomPublico,
@@ -790,7 +818,7 @@
         const seriesGraficos = [];
         if (temMedicao) {
             seriesGraficos.push({
-                label: "Medido",
+                label: "Estimativa",
                 tipoDado: "medido",
                 data: valoresMedidos,
                 borderColor: cor,
@@ -949,55 +977,17 @@
         return formatarDataHora(dados);
     }
 
-    function renderizarGraficoSolar(eventos) {
+    function renderizarGraficoSolar(eventos, dia, fusoHorario) {
         const canvas = document.getElementById("publicChartSolar");
         atualizarChipDuracaoSolarPublica(eventos);
         if (!canvas || !eventos) return;
-        if (graficos.publicChartSolar) graficos.publicChartSolar.destroy();
 
-        const pontosLuz = [
-            { x: 0, y: 0 },
-            { x: eventos.dawn, y: 0.08, label: "Amanhecer", timeLabel: window.ClimateData.formatTime(eventos.dawn) },
-            { x: eventos.sunrise, y: 0.52, label: "Nascer do sol", timeLabel: window.ClimateData.formatTime(eventos.sunrise) },
-            { x: eventos.zenith, y: 1, label: "Zênite", timeLabel: window.ClimateData.formatTime(eventos.zenith) },
-            { x: eventos.sunset, y: 0.52, label: "Pôr do sol", timeLabel: window.ClimateData.formatTime(eventos.sunset) },
-            { x: eventos.dusk, y: 0.08, label: "Anoitecer", timeLabel: window.ClimateData.formatTime(eventos.dusk) },
-            { x: 24, y: 0 },
-        ];
-
-        const contextoDesenho = canvas.getContext("2d");
-        graficos.publicChartSolar = new Chart(contextoDesenho, {
-            type: "line",
-            data: {
-                datasets: [
-                    {
-                        label: "Luz do dia",
-                        data: pontosLuz,
-                        borderColor: "#facc15",
-                        backgroundColor: "rgba(250, 204, 21, 0.22)",
-                        fill: true,
-                        tension: 0.42,
-                        pointRadius: 0,
-                        pointHitRadius: 0,
-                    },
-                    {
-                        type: "scatter",
-                        label: "Eventos solares",
-                        data: pontosLuz.slice(1, 6),
-                        backgroundColor: ["#fde68a", "#fb923c", "#facc15", "#f87171", "#818cf8"],
-                        pointBorderColor: "#0b1120",
-                        pointBorderWidth: 2,
-                        ...window.ClimateSolar.getSolarEventPointOptions(),
-                    },
-                ],
-            },
-            options: window.ClimateSolar.getSolarTodayOptions({
-                defaults: window.ClimateCharts.createDefaults(window.AppConfig.colors),
-                colors: window.AppConfig.colors,
-            }),
-            plugins: [window.ClimateSolar.solarDayBackgroundPlugin],
+        graficos.publicChartSolar = window.ClimateSolar.createSolarTodayChart({
+            eventos, dia, fusoHorario,
+            ctx: canvas.getContext("2d"),
+            defaults: window.ClimateCharts.createDefaults(window.AppConfig.colors),
+            colors: window.AppConfig.colors,
         });
-        graficos.publicChartSolar.$solarDayTimes = eventos;
     }
 
     function obterOpcoesZoomPublico(idGrafico, graficoOrigem) {
@@ -1151,22 +1141,22 @@
     }
 
     function alterarModoBusca(novoModo, { focar = true, preservarValor = true } = {}) {
-        if (!elementos.entradaBusca || !["cep", "cidade"].includes(novoModo)) return;
+        if (!elementos.entradaBusca || !Object.hasOwn(modosBusca, novoModo)) return;
         if (preservarValor) valoresBusca[modoBusca] = elementos.entradaBusca.value;
         modoBusca = novoModo;
 
-        const buscandoCep = modoBusca === "cep";
-        elementos.btnModoCep?.setAttribute("aria-pressed", String(buscandoCep));
-        elementos.btnModoCidade?.setAttribute("aria-pressed", String(!buscandoCep));
-        elementos.btnModoCep?.classList.toggle("active", buscandoCep);
-        elementos.btnModoCidade?.classList.toggle("active", !buscandoCep);
-        elementos.rotuloBusca.textContent = buscandoCep ? "CEP" : "Cidade";
+        const { rotulo, exemplo, teclado, completar, limite } = modosBusca[modoBusca];
+        for (const [modo, { botao }] of Object.entries(modosBusca)) {
+            elementos[botao]?.setAttribute("aria-pressed", String(modo === modoBusca));
+            elementos[botao]?.classList.toggle("active", modo === modoBusca);
+        }
+        elementos.rotuloBusca.textContent = rotulo;
         elementos.entradaBusca.value = valoresBusca[modoBusca];
-        elementos.entradaBusca.placeholder = buscandoCep ? "00000-000" : "Ex.: Campinas, SP";
-        elementos.entradaBusca.inputMode = buscandoCep ? "numeric" : "search";
-        elementos.entradaBusca.autocomplete = buscandoCep ? "postal-code" : "address-level2";
-        elementos.entradaBusca.maxLength = buscandoCep ? 9 : 80;
-        elementos.entradaBusca.setAttribute("aria-label", buscandoCep ? "CEP" : "Cidade");
+        elementos.entradaBusca.placeholder = exemplo;
+        elementos.entradaBusca.inputMode = teclado;
+        elementos.entradaBusca.autocomplete = completar;
+        elementos.entradaBusca.maxLength = limite;
+        elementos.entradaBusca.setAttribute("aria-label", rotulo);
 
         limparErroBusca();
         ocultarOpcoesCidades();
@@ -1229,6 +1219,7 @@
             elementos.entradaBusca,
             elementos.btnModoCep,
             elementos.btnModoCidade,
+            elementos.btnModoCoordenada,
         ].forEach(controle => {
             if (controle) controle.disabled = carregando;
         });
@@ -1248,6 +1239,7 @@
     }
 
     function limparErroBusca() {
+        if (elementos.entradaBusca?.getAttribute("aria-invalid") === "true") anunciarEstado("");
         elementos.entradaBusca?.removeAttribute("aria-invalid");
         elementos.entradaBusca?.removeAttribute("aria-describedby");
     }
@@ -1323,6 +1315,7 @@
             btnBuscar: document.getElementById("publicSearchButton"),
             btnModoCep: document.getElementById("publicSearchModeCep"),
             btnModoCidade: document.getElementById("publicSearchModeCity"),
+            btnModoCoordenada: document.getElementById("publicSearchModeCoordinate"),
             opcoesCidades: document.getElementById("publicCityResults"),
             btnLocalizacao: document.getElementById("publicLocationButton"),
             statusBusca: document.getElementById("publicSearchStatus"),

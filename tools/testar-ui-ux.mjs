@@ -428,12 +428,12 @@ async function testarPublicoResponsivo() {
                 const chance = await lerChuva("publicChartRainProbability");
                 assert.equal(await page.locator(".public-metric-charts .rain-chart-toggle").count(), 0);
                 assert.equal(precipitacao.total, 37);
-                assert.deepEqual(precipitacao.seriesVisiveis, ["Precipitação observada", "Precipitação prevista"]);
+                assert.deepEqual(precipitacao.seriesVisiveis, ["Precipitação estimada", "Precipitação prevista"]);
                 assert.deepEqual([precipitacao.observados, precipitacao.previstos, precipitacao.indiceAgora], [25, 12, 24]);
                 assert.match(precipitacao.titulo, /24h anteriores \+ próximas 12h/);
                 assert.deepEqual([precipitacao.eixoMilimetros, precipitacao.eixoProbabilidade], [true, false]);
                 assert.equal(chance.total, 37);
-                assert.deepEqual(chance.seriesVisiveis, ["Medido", "Previsão"]);
+                assert.deepEqual(chance.seriesVisiveis, ["Estimativa", "Previsão"]);
                 assert.deepEqual([chance.observados, chance.previstos, chance.indiceAgora], [25, 12, 24]);
                 assert.match(chance.titulo, /24h anteriores \+ próximas 12h/);
                 assert.deepEqual([chance.eixoMilimetros, chance.eixoProbabilidade], [false, true]);
@@ -450,7 +450,7 @@ async function testarPublicoResponsivo() {
                             tracejado: grafico.data.datasets[1].borderDash,
                         };
                     });
-                    assert.deepEqual(chanceAmpliada.legendas, ["Medido", "Previsão"]);
+                    assert.deepEqual(chanceAmpliada.legendas, ["Estimativa", "Previsão"]);
                     assert.equal(chanceAmpliada.eixo, "left");
                     assert.deepEqual(chanceAmpliada.tracejado, [6, 4]);
                     await page.locator(".plot-zoom-close").click();

@@ -10,8 +10,12 @@
     let mensagemConsultaExterna = "";
     let ultimosDadosInternos = null;
     let dependenciasGraficos = null;
-    let geracaoSessao = 0;
+    let geracaoConsultaExterna = 0;
     let sessaoAtiva = true;
+    let pontoConsultaClima = null;
+    let fusoMapaSolar;
+    let dataMapaSolar;
+    let calculoSolarLocal;
 
     function renderizar({ latestData: dadosMaisRecentes, selectedDate: dataSelecionada, chartInstances: instanciasGraficos, defaults: padroes, colors: cores, ui: interfaceUsuario, ensureChart: garantirGrafico }) {
         dependenciasGraficos = { instanciasGraficos, padroes, cores, interfaceUsuario, garantirGrafico };
@@ -56,20 +60,60 @@
             selectedDate: dataSelecionada,
             mensagemVazia: `Sem dados comparativos de umidade em ${dataSelecionada.replace(/-/g, "/")}.`,
         });
-        if (dadosMaisRecentes.solar) {
+        dataMapaSolar = dataSelecionada.split("-").reverse().join("-");
+        const cicloLocal = atualizarMapaSolar();
+        if (dadosMaisRecentes.solar || cicloLocal) {
             window.SolarView.render({
-                data: dadosMaisRecentes.solar,
+                data: dadosMaisRecentes.solar || {},
                 selectedDate: dataSelecionada,
                 chartInstances: instanciasGraficos,
                 defaults: padroes,
                 colors: cores,
                 ensureChart: garantirGrafico,
-                ui: interfaceUsuario
+                ui: interfaceUsuario,
+                cicloLocal,
+                fusoHorario: fusoMapaSolar
             });
         } else {
+            window.SolarView?.limparFaixa?.();
             interfaceUsuario.renderChartMessage(ids.chartContainers.sunHistory, `Sem dados de nascer e pôr do sol em ${dataSelecionada.replace(/-/g, "/")}.`);
             interfaceUsuario.renderChartMessage(ids.chartContainers.solarToday, `Sem dados de ciclo solar em ${dataSelecionada.replace(/-/g, "/")}.`);
         }
+    }
+
+    function atualizarMapaSolar() {
+        if (pontoConsultaClima) {
+            const { latitude, longitude } = pontoConsultaClima;
+            const chave = JSON.stringify([latitude, longitude, dataMapaSolar, fusoMapaSolar]);
+            if (calculoSolarLocal?.chave !== chave) {
+                calculoSolarLocal = {
+                    chave,
+                    ciclo: window.ClimateSolar.calcularCicloLocal(pontoConsultaClima, dataMapaSolar, fusoMapaSolar)
+                };
+            }
+        } else {
+            calculoSolarLocal = null;
+        }
+        window.SolarMap?.atualizar(
+            document.getElementById("stationSolarMap"), pontoConsultaClima, fusoMapaSolar, calculoSolarLocal?.ciclo, dataMapaSolar
+        );
+        return calculoSolarLocal?.ciclo;
+    }
+
+    function atualizarCicloSolarDaConsulta() {
+        const cicloLocal = atualizarMapaSolar();
+        if (!dependenciasGraficos || !cicloLocal) return;
+        const { instanciasGraficos, padroes, cores, interfaceUsuario } = dependenciasGraficos;
+        window.SolarView.renderDia({
+            data: ultimosDadosInternos?.solar || {},
+            selectedDate: dataMapaSolar.split("-").reverse().join("-"),
+            chartInstances: instanciasGraficos,
+            defaults: padroes,
+            colors: cores,
+            ui: interfaceUsuario,
+            cicloLocal,
+            fusoHorario: fusoMapaSolar
+        });
     }
 
     function renderizarInsightsAmbientais(dadosMaisRecentes) {
@@ -150,34 +194,44 @@
             recipiente.querySelectorAll(".environment-insight--favoravel").forEach(card => detalhes.appendChild(card));
             document.getElementById("stationEnvironmentDetails").hidden = !detalhes.childElementCount;
         }
-        document.getElementById("environmentLocationButton")?.addEventListener("click", consultarClimaExterno);
+        document.getElementById("environmentLocationButton")?.addEventListener("click", () => consultarClimaExterno());
     }
 
-    async function consultarClimaExterno() {
-        if (estadoConsultaExterna === "carregando" || !sessaoAtiva) return;
-        const geracao = geracaoSessao;
+    async function consultarClimaExterno(ponto) {
+        if (!sessaoAtiva || (!ponto && estadoConsultaExterna === "carregando")) return;
+        const geracao = ++geracaoConsultaExterna;
         estadoConsultaExterna = "carregando";
-        mensagemConsultaExterna = "Consultando clima da localização do navegador...";
+        mensagemConsultaExterna = "Consultando clima do ponto selecionado...";
         renderizarInsightsAmbientais(ultimosDadosInternos || {});
 
         try {
-            const localizacao = await window.BrowserLocationService.obterLocalizacaoAtual();
-            if (geracao !== geracaoSessao) return;
+            const localizacao = ponto || await window.BrowserLocationService.obterLocalizacaoAtual();
+            if (geracao !== geracaoConsultaExterna) return;
+            pontoConsultaClima = {
+                ...localizacao,
+                tipo: ponto ? "coordenadas" : "localizacao",
+                rotulo: ponto ? "Ponto informado por coordenadas" : "Localização atual",
+            };
+            dadosExternosAtuais = null;
+            fusoMapaSolar = undefined;
+            dataMapaSolar ??= window.ClimateData.dataAtual().split("-").reverse().join("-");
+            calculoSolarLocal = null;
+            atualizarCicloSolarDaConsulta();
+            renderizarInsightsAmbientais(ultimosDadosInternos || {});
+            renderizarGraficoChuvaExterna();
             const dados = await window.ExternalWeatherService.buscarPorCoordenadas({
                 latitude: localizacao.latitude,
                 longitude: localizacao.longitude,
-                origem: {
-                    tipo: "localizacao",
-                    rotulo: "Localização atual",
-                    precisao: localizacao.precisao,
-                },
+                origem: pontoConsultaClima,
             });
-            if (geracao !== geracaoSessao) return;
+            if (geracao !== geracaoConsultaExterna) return;
             dadosExternosAtuais = dados;
+            fusoMapaSolar = dados.fusoHorario;
+            atualizarCicloSolarDaConsulta();
             estadoConsultaExterna = "sucesso";
             mensagemConsultaExterna = `Clima externo atualizado às ${formatarHoraData(dadosExternosAtuais.atualizadoEm)}.`;
         } catch (erro) {
-            if (geracao !== geracaoSessao) return;
+            if (geracao !== geracaoConsultaExterna) return;
             estadoConsultaExterna = "erro";
             mensagemConsultaExterna = erro?.message || "Não foi possível consultar o clima externo.";
         }
@@ -322,7 +376,7 @@
 
     function textoBotaoLocalizacao() {
         if (estadoConsultaExterna === "carregando") return "Consultando...";
-        return dadosExternosAtuais ? "Atualizar clima externo" : "Usar localização para chuva e UV";
+        return dadosExternosAtuais ? "Atualizar clima externo" : "Usar localização para chuva, UV e mapa solar";
     }
 
     function formatarHoraData(dados) {
@@ -714,12 +768,22 @@
         return valores.reduce((soma, valor) => soma + valor, 0) / valores.length;
     }
 
+    const limparEntradaCoordenadas = window.BrowserLocationService?.configurarEntrada?.(
+        document.getElementById("stationCoordinates"), consultarClimaExterno
+    );
+
     window.EstacaoView = {
         iniciarSessao: () => { sessaoAtiva = true; },
         encerrarSessao: () => {
             sessaoAtiva = false;
-            geracaoSessao++;
+            geracaoConsultaExterna++;
             dadosExternosAtuais = null;
+            pontoConsultaClima = null;
+            fusoMapaSolar = undefined;
+            dataMapaSolar = undefined;
+            atualizarMapaSolar();
+            window.SolarView?.limparFaixa?.();
+            limparEntradaCoordenadas?.();
             ultimosDadosInternos = null;
             estadoConsultaExterna = "ocioso";
             mensagemConsultaExterna = "";
@@ -729,5 +793,6 @@
         render: renderizar,
         renderSummary: renderizarResumoGlobal,
         obterDadosExternosAtuais: () => dadosExternosAtuais,
+        obterPontoConsultaClima: () => pontoConsultaClima,
     };
 })();

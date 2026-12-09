@@ -55,12 +55,14 @@ function carregarScript(caminhoRelativo) {
 }
 
 [
+    "scripts/charts/aqi.js",
     "scripts/assistant/assistant-config.js",
     "scripts/assistant/assistant-format.js",
     "scripts/assistant/assistant-metrics.js",
     "scripts/assistant/assistant-intent.js",
     "scripts/assistant/assistant-planner.js",
     "scripts/assistant/assistant-solar.js",
+    "scripts/assistant/assistant-aqi.js",
     "scripts/assistant/assistant-query.js",
 ].forEach(carregarScript);
 
@@ -134,6 +136,15 @@ for (const [pergunta, operacao] of casosOperacao) {
     const intencao = await resolver(pergunta);
     const plano = contexto.ClimateAssistant.planner.planQuestionIntent(intencao, pergunta, contextoPergunta);
     verificar.equal(plano.operation, operacao, pergunta);
+}
+
+for (const pergunta of ["Quanto está a temperatura da sala?", "Temperatura da sala agora", "Qual a temperatura da sala?"]) {
+    const intencao = await resolver(pergunta);
+    verificar.equal(intencao.operation, "ultima_medicao", pergunta);
+    const plano = contexto.ClimateAssistant.planner.planQuestionIntent(
+        { ...intencao, operation: "resumo" }, pergunta, contextoPergunta
+    );
+    verificar.equal(plano.operation, "ultima_medicao", pergunta);
 }
 
 const resumoGlobal = contexto.ClimateAssistant.planner.planQuestionIntent({
@@ -291,5 +302,63 @@ verificar.equal(metricaSolar.periodo, "16/08/2025 a 16/08/2026");
 verificar.equal("datas_consultadas" in metricaSolar, false);
 verificar.match(respostaIntervaloSolar.answer, /01\/01\/2026/);
 verificar.match(respostaIntervaloSolar.answer, /16\/08\/2025 a 16\/08\/2026/);
+
+const contextoQualidadeAr = {
+    ...contextoPergunta,
+    latestData: {
+        livingRoom: {
+            "14-08-2026": { "10-00": { a: { CO: 4.4 } } },
+            "15-08-2026": {
+                "10-00": { a: { CO: 9.4, CO2: 700 } },
+                "12-00": { b: { CO: 12.4, CO2: 1000 } },
+            },
+        },
+    },
+};
+
+const aqiHora = await contexto.ClimateAssistant.query.answerQuestionDetailed(
+    "Qual o AQI da sala em 15/08/2026 às 10h?", contextoQualidadeAr
+);
+const aqiAsDez = aqiHora.result.results[0].metricas[0];
+verificar.equal(aqiAsDez.tipo_resultado, "consulta_horaria");
+verificar.equal(aqiAsDez.valor, 100);
+verificar.equal(aqiAsDez.classificacao, "Moderado");
+verificar.match(aqiAsDez.dominante, /^CO /);
+verificar.match(aqiHora.answer, /100 \(Moderado\)/);
+
+const aqiDoisDias = (await contexto.ClimateAssistant.query.answerQuestionDetailed(
+    "Qual o AQI da sala nos últimos 2 dias?", contextoQualidadeAr
+)).result.results[0].metricas[0];
+verificar.equal(aqiDoisDias.media, 100);
+verificar.equal(aqiDoisDias.minima, 50);
+verificar.equal(aqiDoisDias.maxima, 150);
+verificar.equal(aqiDoisDias.delta, 100);
+
+const aqiSemLeitura = (await contexto.ClimateAssistant.query.answerQuestionDetailed(
+    "Qual o AQI da sala em 15/08/2026 às 11h?", contextoQualidadeAr
+)).result.results[0].metricas[0];
+verificar.equal(aqiSemLeitura.sem_dados, true);
+
+for (const [pergunta, esperado] of [
+    ["Qual foi o dia mais quente da sala no calendário mensal de temperatura?", {
+        tipo_resultado: "analise_calendario_mensal", data: "15/08/2026", valor: 23.5,
+    }],
+    ["No heatmap por hora, quando a temperatura da sala costuma ser maior nos últimos 2 dias?", {
+        tipo_resultado: "analise_heatmap_horario", horario: "10:00", valor: 23, dias_com_dados_no_horario: 2,
+    }],
+    ["No mapa semanal, qual dia e hora foi mais quente na sala?", {
+        tipo_resultado: "analise_heatmap_semanal", horario: "10:00", valor: 24,
+    }],
+]) {
+    const resposta = await contexto.ClimateAssistant.query.answerQuestionDetailed(pergunta, contextoComDados);
+    const metrica = resposta.result.results[0].metricas[0];
+    for (const [campo, valor] of Object.entries(esperado)) verificar.equal(metrica[campo], valor, pergunta);
+}
+
+const perguntaHeatmap = "No heatmap por hora, qual horário costuma ser mais quente na sala nos últimos 2 dias?";
+const respostaHeatmap = await contexto.ClimateAssistant.query.answerQuestionDetailed(perguntaHeatmap, contextoComDados);
+const metricaHeatmap = respostaHeatmap.result.results[0].metricas[0];
+verificar.equal(metricaHeatmap.tipo_resultado, "analise_heatmap_horario", perguntaHeatmap);
+verificar.equal(metricaHeatmap.valor, 23, "A hora típica usa a média dos dois dias.");
 
 console.log("Testes de regressão da assistente concluídos com sucesso.");

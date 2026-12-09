@@ -42,7 +42,10 @@
             });
 
             return autenticacao;
-        })();
+        })().catch(erro => {
+            carregamentoAuth = null;
+            throw erro;
+        });
 
         return carregamentoAuth;
     }

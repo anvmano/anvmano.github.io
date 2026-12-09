@@ -28,7 +28,10 @@
     "test:axe": "node tools/testar-axe.mjs",
     "test:tables": "node tools/testar-tabelas.mjs",
     "test:ui-ux": "node tools/testar-ui-ux.mjs",
-    "test:audit-fixes": "node tools/testar-correcoes-auditoria.mjs"
+    "test:audit-fixes": "node tools/testar-correcoes-auditoria.mjs",
+    "test:firebase-adapters": "node tools/testar-adaptadores-firebase.mjs",
+    "test:public-query": "node tools/testar-consulta-publica.mjs",
+    "test:weather-rules": "node tools/testar-regras-climaticas.mjs"
   },
   "devDependencies": {
     "axe-core": "^4.13.0",

@@ -233,6 +233,19 @@
         return new Chart(contextoDesenho, { type: "line", data: dadosAtualizados, options: opcoes });
     }
 
+    const corNoite = "rgba(15, 23, 42, 0.72)";
+    const simboloSol = "☀︎";
+
+    function obterFaixasDia({ dawn, sunrise, sunset, dusk }) {
+        return [
+            [0, dawn, [corNoite]],
+            [dawn, sunrise, ["rgba(148, 163, 184, 0.24)", "rgba(251, 191, 36, 0.22)"]],
+            [sunrise, sunset, ["rgba(251, 191, 36, 0.20)", "rgba(254, 240, 138, 0.38)", "rgba(251, 191, 36, 0.20)"]],
+            [sunset, dusk, ["rgba(251, 146, 60, 0.24)", "rgba(129, 140, 248, 0.18)"]],
+            [dusk, 24, [corNoite]],
+        ];
+    }
+
     const pluginFundoDiaSolar = {
         id: "solarDayBackground",
         beforeDatasetsDraw(grafico) {
@@ -242,35 +255,22 @@
             if (!horarios || !escalaX || !areaDesenho) return;
 
             const contextoDesenho = grafico.ctx;
-            const amanhecerX = escalaX.getPixelForValue(horarios.dawn);
-            const nascerX = escalaX.getPixelForValue(horarios.sunrise);
             const zeniteX = escalaX.getPixelForValue(horarios.zenith);
-            const porX = escalaX.getPixelForValue(horarios.sunset);
-            const anoitecerX = escalaX.getPixelForValue(horarios.dusk);
 
             contextoDesenho.save();
-            contextoDesenho.fillStyle = "rgba(15, 23, 42, 0.72)";
-            contextoDesenho.fillRect(areaDesenho.left, areaDesenho.top, Math.max(0, amanhecerX - areaDesenho.left), areaDesenho.bottom - areaDesenho.top);
-            contextoDesenho.fillRect(anoitecerX, areaDesenho.top, Math.max(0, areaDesenho.right - anoitecerX), areaDesenho.bottom - areaDesenho.top);
-
-            const crepusculo = contextoDesenho.createLinearGradient(amanhecerX, 0, nascerX, 0);
-            crepusculo.addColorStop(0, "rgba(148, 163, 184, 0.24)");
-            crepusculo.addColorStop(1, "rgba(251, 191, 36, 0.22)");
-            contextoDesenho.fillStyle = crepusculo;
-            contextoDesenho.fillRect(amanhecerX, areaDesenho.top, Math.max(0, nascerX - amanhecerX), areaDesenho.bottom - areaDesenho.top);
-
-            const luzDiurna = contextoDesenho.createLinearGradient(nascerX, 0, porX, 0);
-            luzDiurna.addColorStop(0, "rgba(251, 191, 36, 0.20)");
-            luzDiurna.addColorStop(0.5, "rgba(254, 240, 138, 0.38)");
-            luzDiurna.addColorStop(1, "rgba(251, 191, 36, 0.20)");
-            contextoDesenho.fillStyle = luzDiurna;
-            contextoDesenho.fillRect(nascerX, areaDesenho.top, Math.max(0, porX - nascerX), areaDesenho.bottom - areaDesenho.top);
-
-            const periodoNoturno = contextoDesenho.createLinearGradient(porX, 0, anoitecerX, 0);
-            periodoNoturno.addColorStop(0, "rgba(251, 146, 60, 0.24)");
-            periodoNoturno.addColorStop(1, "rgba(129, 140, 248, 0.18)");
-            contextoDesenho.fillStyle = periodoNoturno;
-            contextoDesenho.fillRect(porX, areaDesenho.top, Math.max(0, anoitecerX - porX), areaDesenho.bottom - areaDesenho.top);
+            for (const [inicio, fim, cores] of obterFaixasDia(horarios)) {
+                const x = escalaX.getPixelForValue(inicio);
+                const finalX = escalaX.getPixelForValue(fim);
+                if (finalX <= x) continue;
+                if (cores.length === 1) {
+                    contextoDesenho.fillStyle = cores[0];
+                } else {
+                    const gradiente = contextoDesenho.createLinearGradient(x, 0, finalX, 0);
+                    cores.forEach((cor, indice) => gradiente.addColorStop(indice / (cores.length - 1), cor));
+                    contextoDesenho.fillStyle = gradiente;
+                }
+                contextoDesenho.fillRect(x, areaDesenho.top, finalX - x, areaDesenho.bottom - areaDesenho.top);
+            }
 
             contextoDesenho.strokeStyle = "rgba(251, 191, 36, 0.35)";
             contextoDesenho.lineWidth = 1;
@@ -279,8 +279,75 @@
             contextoDesenho.lineTo(zeniteX, areaDesenho.bottom);
             contextoDesenho.stroke();
             contextoDesenho.restore();
-        }
+        },
+        afterDatasetsDraw(grafico) {
+            const hora = grafico.$horaSolarAtual;
+            if (!Number.isFinite(hora) || !grafico.chartArea || !grafico.isDatasetVisible(0)) return;
+            const x = grafico.scales.x.getPixelForValue(hora);
+            const ponto = grafico.getDatasetMeta(0).dataset?.interpolate({ x }, "x");
+            if (!ponto || !Number.isFinite(ponto.y)) return;
+            const y = Math.min(grafico.chartArea.bottom - 9, ponto.y);
+            const ctx = grafico.ctx;
+            ctx.save();
+            ctx.font = '22px "Segoe UI Symbol", system-ui';
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = "#0b1120";
+            ctx.fillStyle = "#facc15";
+            ctx.strokeText(simboloSol, x, y);
+            ctx.fillText(simboloSol, x, y);
+            ctx.restore();
+        },
     };
+
+    function atualizarFaixaSolar(faixa, eventos) {
+        if (!faixa) return;
+        faixa.hidden = !eventos;
+        if (!eventos) return;
+        if (!faixa.firstElementChild) {
+            const marcas = Array.from({ length: 25 }, (_, hora) =>
+                `<span style="--posicao: ${hora / 24 * 100}%">${hora}</span>`
+            ).join("");
+            faixa.innerHTML = `
+                <div class="solar-day-strip__hours" aria-hidden="true">${marcas}</div>
+                <div class="solar-day-strip__bar" role="img" aria-label="Faixa de 24 horas com noite, crepúsculo e luz do dia">
+                    <span class="solar-day-strip__sun" aria-hidden="true" hidden>${simboloSol}</span>
+                </div>
+                <p class="solar-day-strip__now" hidden></p>`;
+        }
+        const pontos = obterFaixasDia(eventos).flatMap(([inicio, fim, cores]) => {
+            if (cores.length === 1) return [`${cores[0]} ${inicio / 24 * 100}% ${fim / 24 * 100}%`];
+            return cores.map((cor, indice) => `${cor} ${(inicio + (fim - inicio) * indice / (cores.length - 1)) / 24 * 100}%`);
+        });
+        faixa.style.setProperty("--faixas-sol", `linear-gradient(to right, ${pontos.join(", ")})`);
+    }
+
+    function atualizarMarcadorSolar(grafico, agora) {
+        const relogio = grafico.$relogioSolar;
+        if (!relogio) return false;
+        const horario = relogio.data.format(agora) === relogio.dia ? relogio.hora.format(agora) : "";
+        const [horas, minutos] = horario.split(":").map(Number);
+        const valor = horario ? horas + minutos / 60 : null;
+        const mudou = grafico.$horaSolarAtual !== valor;
+        grafico.$horaSolarAtual = valor;
+
+        const faixa = relogio.faixa;
+        if (faixa) {
+            faixa.style.setProperty("--posicao-sol", `${valor / 24 * 100}%`);
+            faixa.querySelector(".solar-day-strip__sun").hidden = !horario;
+            const texto = faixa.querySelector(".solar-day-strip__now");
+            texto.hidden = !horario;
+            texto.textContent = horario ? `Agora · ${horario}` : "";
+        }
+        return mudou;
+    }
+
+    function atualizarRelogiosSolares(agora = new Date()) {
+        for (const grafico of Object.values(window.Chart?.instances || {})) {
+            if (grafico.canvas?.isConnected && atualizarMarcadorSolar(grafico, agora)) grafico.draw();
+        }
+    }
 
     function obterOpcoesSolarDia({ tickSize: tamanhoMarcador = 11, labelSize: tamanhoRotulo = 11, defaults: padroes, colors: cores } = {}) {
         registrarPosicionadorTooltipSolar();
@@ -383,9 +450,59 @@
         return `${horas}h${String(minutos).padStart(2, "0")}`;
     }
 
-    function criarGraficoSolarDia({ data: dados, selectedDate: dataSelecionada, ctx: contextoDesenho, existingChart: graficoExistente, defaults: padroes, colors: cores, onEmpty: aoEstarVazio }) {
-        const eventos = obterEventosSolaresDataSelecionada(dados, dataSelecionada);
+    async function calcularCicloLocal(origem, dia, fusoHorario) {
+        const { latitude, longitude } = origem || {};
+        if (!Number.isFinite(latitude) || Math.abs(latitude) > 90
+            || !Number.isFinite(longitude) || Math.abs(longitude) > 180) return null;
+
+        const dataLocal = new Intl.DateTimeFormat("sv-SE", { timeZone: fusoHorario, dateStyle: "short" });
+        const data = dia || dataLocal.format(new Date());
+        const referencia = Date.parse(`${data}T12:00:00Z`) - longitude * 240000;
+        if (!Number.isFinite(referencia)) return null;
+
+        try {
+            await window.ClimateAssets.carregarScriptUmaVez(
+                "https://cdn.jsdelivr.net/npm/suncalc@1.9.0/suncalc.js", () => !!window.SunCalc
+            );
+        } catch (erro) {
+            window.ClimateDiagnostics?.depurar("Falha ao carregar o cálculo solar local.", erro);
+            return null;
+        }
+
+        const horaLocal = new Intl.DateTimeFormat("pt-BR", {
+            timeZone: fusoHorario, hourCycle: "h23", hour: "2-digit", minute: "2-digit",
+        });
+        const horaDecimal = instante => {
+            const [hora, minuto] = horaLocal.format(instante).split(":").map(Number);
+            return hora + minuto / 60;
+        };
+        for (const ajuste of [0, -86400000, 86400000]) {
+            const { dawn, sunrise, solarNoon, sunset, dusk } = window.SunCalc.getTimes(new Date(referencia + ajuste), latitude, longitude);
+            if (dataLocal.format(solarNoon) !== data) continue;
+            const instantes = [Number(sunrise), Number(solarNoon), Number(sunset)];
+            if (!instantes.every(Number.isFinite) || !(sunrise < solarNoon && solarNoon < sunset)) return null;
+            const [nascer, meioDia, por] = instantes.map(horaDecimal);
+            if (!(nascer <= meioDia && meioDia <= por)) return null;
+            return {
+                dia: data,
+                instantes,
+                eventos: {
+                    dawn: Number.isFinite(+dawn) && dataLocal.format(dawn) === data ? horaDecimal(dawn) : 0,
+                    sunrise: nascer,
+                    zenith: meioDia,
+                    sunset: por,
+                    dusk: Number.isFinite(+dusk) && dataLocal.format(dusk) === data ? horaDecimal(dusk) : 24,
+                    daylightDuration: (sunset - sunrise) / 1000,
+                },
+            };
+        }
+        return null;
+    }
+
+    function criarGraficoSolarDia({ data: dados, selectedDate: dataSelecionada, ctx: contextoDesenho, existingChart: graficoExistente, defaults: padroes, colors: cores, onEmpty: aoEstarVazio, eventos = obterEventosSolaresDataSelecionada(dados, dataSelecionada), dia = dataSelecionada?.split("-").reverse().join("-"), fusoHorario }) {
         const graficoAtivo = graficoExistente?.canvas === contextoDesenho.canvas ? graficoExistente : null;
+        const faixa = contextoDesenho.canvas.closest?.(".chart-card")?.querySelector(".solar-day-strip");
+        atualizarFaixaSolar(faixa, eventos);
 
         if (!eventos) {
             graficoAtivo?.destroy();
@@ -397,7 +514,7 @@
             { x: 0, y: 0 },
             { x: eventos.dawn, y: 0.08, label: "Amanhecer", timeLabel: ClimateData.formatTime(eventos.dawn) },
             { x: eventos.sunrise, y: 0.52, label: "Nascer do sol", timeLabel: ClimateData.formatTime(eventos.sunrise) },
-            { x: eventos.zenith, y: 1, label: "Zenite", timeLabel: ClimateData.formatTime(eventos.zenith) },
+            { x: eventos.zenith, y: 1, label: "Meio-dia solar", timeLabel: ClimateData.formatTime(eventos.zenith) },
             { x: eventos.sunset, y: 0.52, label: "Pôr do sol", timeLabel: ClimateData.formatTime(eventos.sunset) },
             { x: eventos.dusk, y: 0.08, label: "Anoitecer", timeLabel: ClimateData.formatTime(eventos.dusk) },
             { x: 24, y: 0 }
@@ -449,7 +566,14 @@
             grafico.options = configuracao.options;
         }
         grafico.$solarDayTimes = eventos;
+        grafico.$relogioSolar = dia ? {
+            dia, faixa,
+            data: new Intl.DateTimeFormat("sv-SE", { timeZone: fusoHorario, dateStyle: "short" }),
+            hora: new Intl.DateTimeFormat("pt-BR", { timeZone: fusoHorario, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }),
+        } : null;
+        atualizarMarcadorSolar(grafico, new Date());
         if (graficoAtivo) grafico.update("none");
+        else grafico.draw?.();
         return grafico;
     }
 
@@ -462,5 +586,7 @@
         getSolarTodayOptions: obterOpcoesSolarDia,
         getSolarEventPointOptions: obterOpcoesPontosEventosSolares,
         solarDayBackgroundPlugin: pluginFundoDiaSolar,
+        atualizarRelogiosSolares,
+        calcularCicloLocal,
     };
 })();

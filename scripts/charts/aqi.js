@@ -146,7 +146,8 @@
     function atualizarExterno(dados) {
         if (!indicador || !janelaDetalhes) return;
 
-        const valor = Number(dados?.valor);
+        const valor = dados?.valor === null || dados?.valor === undefined || String(dados.valor).trim() === ""
+            ? NaN : Number(dados.valor);
         if (!Number.isFinite(valor)) {
             renderizarIndisponibilidade("publico");
             return;

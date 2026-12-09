@@ -116,15 +116,16 @@ Dados: ${JSON.stringify(resultado)}`;
                 answer = await window.ClimateAIService.generateText(instrucao);
             } catch (erro) {
                 window.ClimateDiagnostics?.depurar("Previsão disponível; interpretação da IA não realizada.", { codigo: erro?.code || "ai/unknown" });
-                const mensagemErro = window.ClimateAIService?.getErrorMessage?.(erro)
-                    || "Não foi possível obter a interpretação da IA nesta consulta. Tente novamente.";
-                answer = `${formatarRespostaLocal(resultado)}\n${mensagemErro}`;
+                answer = formatarRespostaLocal(resultado, horasConsultadas, esperado);
             }
             conferirSessao();
             return { answer, result: resultado };
         } catch (erro) {
             conferirSessao();
             window.ClimateDiagnostics?.depurar("Falha na consulta climática da assistente.", erro);
+            if (erro?.codigo === "localizacao_imprecisa") {
+                return respostaDireta("A localização ficou imprecisa. Use Informar coordenadas na aba Estação e depois faça a pergunta novamente.", { needsLocation: true });
+            }
             return respostaDireta(erro?.codigo === 1
                 ? "O acesso à localização foi negado. Autorize a localização nas configurações do navegador e tente novamente."
                 : "Não consegui obter a localização ou consultar a API de clima agora. Tente novamente; não tenho uma previsão atualizada para responder.", { needsLocation: !localizacaoSessao && !coordenadasValidas(contexto.dadosClimaExterno?.origem) });
@@ -166,11 +167,44 @@ Dados: ${JSON.stringify(resultado)}`;
         return data.split("-").reverse().join("-");
     }
 
-    function formatarRespostaLocal(resultado) {
+    function formatarRespostaLocal(resultado, horasConsultadas, horasEsperadas) {
         const periodo = resultado.periodo;
         const horario = periodo.hora !== null ? `, entre ${periodo.hora}h e ${Number(periodo.hora) + 1}h`
             : periodo.faixa ? `, entre ${periodo.faixa.start}h e ${periodo.faixa.end}h` : "";
-        return `${resultado.local}: maior chance horária de precipitação de ${resultado.maiorProbabilidadeHoraria}% em ${paraDataFirebase(periodo.data).replaceAll("-", "/")}${horario} (${resultado.fusoHorario}).${resultado.coberturaParcial ? " Cobertura parcial do período." : ""}${resultado.camposAusentes.length ? ` Dados indisponíveis: ${resultado.camposAusentes.join(", ")}.` : ""}\nAtualização: ${new Date(resultado.referenciaAtual).toLocaleString("pt-BR", { timeZone: resultado.fusoHorario })}. Previsão exibida sem interpretação da IA.`;
+        const data = paraDataFirebase(periodo.data).replaceAll("-", "/");
+        const probabilidade = resultado.maiorProbabilidadeHoraria;
+        const resumo = [`${resultado.local}: ${probabilidade}% de ${horasEsperadas > 1 ? "chance horária máxima" : "chance"} de precipitação em ${data}${horario}.`];
+
+        const picos = horasConsultadas.filter(item => item.probabilidadeChuva === probabilidade);
+        const pico = picos[0];
+        const inicio = pico.inicioIntervalo.slice(-5);
+        const fim = pico.fimIntervalo.slice(-5);
+        const intervalo = `das ${inicio} às ${fim}`;
+        if (horasEsperadas > 1 && probabilidade > 0) {
+            resumo.push(picos.length === 1 ? `Maior chance ${intervalo}.` : `O pico de chance ocorre em mais de um horário, incluindo ${intervalo}.`);
+        }
+
+        const formatador = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+        const volumes = horasConsultadas.map(item => item.precipitacao).filter(valor => Number.isFinite(valor) && valor >= 0);
+        if (volumes.length) {
+            const total = volumes.reduce((soma, volume) => soma + volume, 0);
+            const rotulo = volumes.length === horasEsperadas ? "Precipitação prevista" : "Precipitação prevista nas horas com dados";
+            resumo.push(`${rotulo}: ${formatador.format(total)} mm no período consultado.`);
+        }
+
+        const condicoes = [
+            ["temperatura", "temperatura", " °C"], ["umidade", "umidade", "%"],
+            ["pressao", "pressão", " hPa"], ["nebulosidade", "nebulosidade", "%"],
+            ["velocidadeVento", "vento", " km/h"], ["rajadaVento", "rajadas", " km/h"],
+        ].filter(([campo]) => Number.isFinite(pico[campo]))
+            .map(([campo, rotulo, unidade]) => `${rotulo} de ${formatador.format(pico[campo])}${unidade}`);
+        if (condicoes.length) resumo.push(`Condições previstas às ${fim}: ${condicoes.join(", ")}.`);
+        if (resultado.coberturaParcial || resultado.camposAusentes.length) {
+            resumo.push("Há dados incompletos no período consultado.");
+        }
+        const atualizacao = new Date(resultado.referenciaAtual).toLocaleString("pt-BR", { timeZone: resultado.fusoHorario });
+        resumo.push(`Horário local. Atualização: ${atualizacao}. Previsão calculada sem interpretação da IA.`);
+        return resumo.join("\n");
     }
 
     function encerrarSessao() {

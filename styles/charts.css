@@ -76,6 +76,10 @@
     cursor: zoom-in;
 }
 
+.chart-card--zoomable:has(> .solar-day-chart) {
+    cursor: default;
+}
+
 .chart-zoom-button {
     position: absolute;
     top: 10px;
@@ -178,6 +182,83 @@
 
 .chart-card--wide .plot {
     height: 260px !important;
+}
+
+.solar-day-chart {
+    position: relative;
+    width: 100%;
+    height: 260px;
+    flex: none;
+}
+
+.chart-card--wide .solar-day-chart .plot {
+    height: 100% !important;
+}
+
+.solar-day-strip {
+    margin: 0.45rem 0.75rem 0.6rem;
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.solar-day-strip__hours,
+.solar-day-strip__bar {
+    position: relative;
+}
+
+.solar-day-strip__hours {
+    height: 1.25rem;
+}
+
+.solar-day-strip__hours span,
+.solar-day-strip__sun {
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+.solar-day-strip__hours span {
+    left: var(--posicao);
+}
+
+.solar-day-strip__bar {
+    height: 0.9rem;
+    border-radius: 0.22rem;
+    background: var(--faixas-sol), var(--bg-card);
+    box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.solar-day-strip__bar::before {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: repeating-linear-gradient(to right, transparent 0 calc(100% / 24 - 1px), var(--border) calc(100% / 24 - 1px) calc(100% / 24));
+    content: "";
+}
+
+.solar-day-strip__sun {
+    left: var(--posicao-sol);
+    top: 50%;
+    transform: translate(-50%, -50%);
+    color: #facc15;
+    font: 20px/1 "Segoe UI Symbol", system-ui;
+    text-shadow: 0 1px 2px #0b1120, 0 0 3px #0b1120;
+}
+
+.solar-day-strip__now {
+    margin: 0.3rem 0 0;
+    color: #ffe297;
+    text-align: right;
+}
+
+@media (max-width: 640px) {
+    .solar-day-chart {
+        height: 220px;
+    }
+
+    .solar-day-strip__hours span:not(:nth-child(3n + 1)) {
+        display: none;
+    }
 }
 
 .rain-chart-toggle {

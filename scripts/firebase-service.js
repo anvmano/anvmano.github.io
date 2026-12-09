@@ -113,11 +113,15 @@
         let primeiroCarregamento = true;
         registrarInicioCarregamento();
 
-        return observarValor(criarReferencia(bancoDados, caminho), retratoDados => {
+        function finalizarPrimeiroCarregamento() {
             if (primeiroCarregamento) {
-                registrarFimCarregamento();
                 primeiroCarregamento = false;
+                registrarFimCarregamento();
             }
+        }
+
+        const cancelar = observarValor(criarReferencia(bancoDados, caminho), retratoDados => {
+            finalizarPrimeiroCarregamento();
             const dados = retratoDados.val();
             if (!window.ClimateContracts?.validarColecaoFirebase?.(dados)) {
                 const erro = new TypeError(`Estrutura Firebase inválida em ${caminho}.`);
@@ -127,13 +131,15 @@
             }
             aoReceberDados(dados);
         }, erro => {
-            if (primeiroCarregamento) {
-                registrarFimCarregamento();
-                primeiroCarregamento = false;
-            }
+            finalizarPrimeiroCarregamento();
             tratarErro(caminho, erro);
             if (aoOcorrerErro) aoOcorrerErro(erro);
         });
+
+        return () => {
+            finalizarPrimeiroCarregamento();
+            cancelar();
+        };
     }
 
     window.FirebaseService = {

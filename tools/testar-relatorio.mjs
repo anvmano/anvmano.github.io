@@ -170,4 +170,32 @@ verificar.equal(indisponivel.status, "Indisponível");
 verificar.equal(indisponivel.details[0].value, "--");
 verificar.equal(indisponivel.details[1].value, "--");
 
+contexto.location = { search: "" };
+contexto.URLSearchParams = URLSearchParams;
+carregar("scripts/config.js");
+carregar("scripts/reports/pdf-report-config.js");
+
+const resumoRelatorio = contexto.ClimatePdfReportModules.data;
+const { Tab1: configuracaoSala, Tab2: configuracaoQuarto } = contexto.ClimatePdfReportModules.config.TAB_CONFIG;
+const dadosCruzados = {
+    livingRoom: { "10-08-2026": {
+        "10-00": { a: { temperatura: 27, CO: 4.4, CO2: 700, Aceton: 0, Alcohol: null, NH4: 1.2, Toluen: 2.3 } },
+    } },
+    room: { "10-08-2026": {
+        "10-00": { a: { Temperatura: 23, "Sensacao termica": 24, Umidade: 48 } },
+    } },
+};
+
+const fonteSala = resumoRelatorio.construirFonteDadosRelatorio(configuracaoSala, dadosCruzados, "10-08-2026");
+const tabelaSala = resumoRelatorio.buildCompactTableRows(fonteSala.linhasNormalizadas, resumoRelatorio.getPdfTableMetrics(configuracaoSala));
+verificar.equal(fonteSala.linhasNormalizadas[0].numericValues.temperature, 27);
+verificar.deepEqual({ ...tabelaSala[0].values }, {
+    co: "4.40ppm", co2: "700.00ppm", acetone: "0.00ppm", alcohol: "--", nh4: "1.20ppm", toluene: "2.30ppm",
+});
+
+const fonteQuarto = resumoRelatorio.construirFonteDadosRelatorio(configuracaoQuarto, dadosCruzados, "10-08-2026");
+const tabelaQuarto = resumoRelatorio.buildCompactTableRows(fonteQuarto.linhasNormalizadas, resumoRelatorio.getPdfTableMetrics(configuracaoQuarto));
+verificar.deepEqual({ ...tabelaQuarto[0].values }, { temperature: "23.00°C", feelsLike: "24.00°C", humidity: "48.00%" });
+verificar.equal(resumoRelatorio.construirFonteDadosRelatorio(configuracaoQuarto, dadosCruzados, "11-08-2026").linhasNormalizadas.length, 0);
+
 console.log("Testes de regressão do relatório concluídos com sucesso.");

@@ -8,6 +8,7 @@
         formatFirebaseDate: formatarDataFirebaseRelatorio,
     } = espacoNomes.format;
     const { ENVIRONMENTS: AMBIENTES } = espacoNomes.config;
+    const { temIntencaoUltimaMedicao } = espacoNomes.intent;
 
     function planejarIntencaoPergunta(intencao, pergunta, contexto = {}) {
         const perguntaNormalizada = normalizarTextoConsulta(pergunta);
@@ -63,6 +64,7 @@
     }
 
     function aplicarOperacaoDeterministica(plano, perguntaNormalizada) {
+        if (plano.operation?.startsWith("heatmap_")) return plano;
         if (temIntencaoFaixa(perguntaNormalizada)) return { ...plano, operation: "status_faixa" };
 
         const operacaoHoraria = obterOperacaoHoraria(perguntaNormalizada);
@@ -235,53 +237,6 @@
             .some(termo => perguntaNormalizada.includes(normalizarTextoConsulta(termo)));
 
         return quantidadeReferencias >= 2 || pedeComparacaoExplicitamente;
-    }
-
-    function temIntencaoUltimaMedicao(perguntaNormalizada) {
-        const pedeValorAtual = [
-            "agora",
-            "atual",
-            "atualmente",
-            "nesse momento",
-            "neste momento",
-            "ultima medicao",
-            "ultima medição",
-            "ultimo valor",
-            "último valor",
-            "valor atual",
-        ].some(termo => perguntaNormalizada.includes(normalizarTextoConsulta(termo)));
-        if (pedeValorAtual) return true;
-
-        const pedeValorSimples = [
-            "qual o",
-            "qual a",
-            "quanto esta",
-            "quanto está",
-            "quanto ta",
-            "quanto tá",
-        ].some(termo => perguntaNormalizada.includes(normalizarTextoConsulta(termo)));
-        if (!pedeValorSimples) return false;
-
-        return ![
-            "media",
-            "média",
-            "maxim",
-            "minim",
-            "tendencia",
-            "tendência",
-            "delta",
-            "diferenca",
-            "diferença",
-            "faixa",
-            "conforto",
-            "horario",
-            "horário",
-            "dia mais",
-            "ultimas",
-            "últimas",
-            "ultimos",
-            "últimos",
-        ].some(termo => perguntaNormalizada.includes(normalizarTextoConsulta(termo)));
     }
 
     function montarPeriodoSolarExtremo(perguntaNormalizada, dataSelecionada, periodoAtual) {

@@ -73,7 +73,7 @@ const graficoChuvaCombinada = contexto.ClimateChuva.criarGrafico({
 });
 verificar.equal(graficoChancePublica.data.labels.length, 37, "Chance pública deve usar 24h anteriores e 12h futuras.");
 verificar.equal(graficoChancePublica.$indiceAgora, 24);
-verificar.deepEqual(Array.from(graficoChancePublica.data.datasets, serie => serie.label), ["Medido", "Previsão"]);
+verificar.deepEqual(Array.from(graficoChancePublica.data.datasets, serie => serie.label), ["Estimativa", "Previsão"]);
 verificar.equal(graficoChancePublica.data.datasets[1].borderDash.join(","), "6,4");
 verificar.equal(graficoChancePublica.options.scales.yProbabilidade.position, "left");
 verificar.equal(graficoChancePublica.options.plugins.legend.display, true);
@@ -108,7 +108,7 @@ verificar.match(viewPublica, /publicChartRainPrecipitation/);
 verificar.match(viewPublica, /publicChartRainProbability/);
 verificar.match(viewPublica, /modo:\s*idGrafico === "publicChartRainPrecipitation" \? "precipitacao" : "probabilidade"/);
 verificar.match(viewPublica, /grupoSincronizacao: "publico"/);
-verificar.match(viewPublica, /getSolarEventPointOptions\(\)/);
+verificar.match(viewPublica, /ClimateSolar\.createSolarTodayChart\(/);
 verificar.match(viewEstacao, /grupoSincronizacao: "estacao"/);
 verificar.match(codigoChuva, /rain-chart-toggle/);
 verificar.match(codigoChuva, /data-rain-mode="precipitacao"/);

@@ -107,6 +107,11 @@
         graficoAmpliado.$tiposAtivos = [...(graficoOrigem.$tiposAtivos || [])];
         if (eGraficoSolar) {
             graficoAmpliado.$solarDayTimes = graficoOrigem.$solarDayTimes;
+            if (graficoOrigem.$relogioSolar) {
+                graficoAmpliado.$relogioSolar = { ...graficoOrigem.$relogioSolar, faixa: null };
+                graficoAmpliado.$horaSolarAtual = graficoOrigem.$horaSolarAtual;
+                graficoAmpliado.draw();
+            }
         }
         if (graficoOrigem.$comfortBand) {
             graficoAmpliado.$comfortBand = graficoOrigem.$comfortBand;
@@ -245,7 +250,8 @@
             card.classList.add("chart-card--zoomable");
             card.removeAttribute("title");
             criarBotaoAmpliacao(card, opcoesAmpliacao);
-            card.addEventListener("dblclick", () => {
+            const areaDoGrafico = card.querySelector(".solar-day-chart") || card;
+            areaDoGrafico.addEventListener("dblclick", () => {
                 const botaoZoom = card.querySelector(".chart-zoom-button");
                 void abrirZoom(card, opcoesAmpliacao, botaoZoom || card);
             });

@@ -165,7 +165,7 @@
             : movel ? visualizacaoPrecipitacao : visualizacaoChance;
         const seriesPrecipitacao = [
             {
-                label: "Precipitação observada",
+                label: "Precipitação estimada",
                 data: visualizacaoInicial.series.observada,
                 yAxisID: "yMilimetros",
                 backgroundColor: `${corChuva}aa`,
@@ -214,7 +214,7 @@
         const seriesProbabilidadePublica = [
             {
                 ...serieProbabilidade,
-                label: "Medido",
+                label: "Estimativa",
                 data: visualizacaoInicial.series.probabilidadeObservada,
                 chaveChuva: "probabilidadeObservada",
                 tipoDado: "observado",
