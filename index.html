@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <link href="style.css?v=20261209-8" rel="stylesheet" />
+    <link href="style.css?v=20261210-1" rel="stylesheet" />
     <link rel="preload" href="styles/chat.css?v=20260922-5" as="style" onload="this.onload=null;this.rel='stylesheet'" />
     <noscript><link href="styles/chat.css?v=20260922-5" rel="stylesheet" /></noscript>
 </head>
@@ -200,7 +200,20 @@
                     <section class="moon-summary" id="moonSummary" aria-label="Fase da lua da data consultada"></section>
                 </div>
                 <section class="environment-insights" id="environmentInsights" aria-label="Recomendações ambientais atuais"></section>
-                <div id="stationCoordinates"></div>
+                <section class="station-location" id="stationLocationPanel" aria-labelledby="stationLocationTitle">
+                    <div class="station-location__header">
+                        <div>
+                            <h3 id="stationLocationTitle">Localização da consulta</h3>
+                            <p class="environment-insight__feedback" id="stationLocationFeedback" role="status">Chuva, UV e mapa solar</p>
+                        </div>
+                        <div class="station-location__actions">
+                            <button class="environment-insights__location" id="environmentLocationButton" type="button">Usar localização</button>
+                            <button class="environment-insights__location station-location__manual" id="stationCoordinatesToggle"
+                                type="button" aria-expanded="false" aria-controls="stationCoordinates">Informar coordenadas</button>
+                        </div>
+                    </div>
+                    <div id="stationCoordinates" hidden></div>
+                </section>
                 <div class="charts-grid">
                     <div class="chart-card" id="chart-container-global-temp">
                         <span class="chart-label">Temperatura por Ambiente</span>
@@ -216,10 +229,10 @@
                     <canvas aria-label="Precipitação e chance de chuva da localização" class="plot" id="plotRain" role="img"></canvas>
                 </div>
                 <div class="chart-card chart-card--wide" id="chart-container-sun-today">
-                    <span class="chart-label">Ciclo Solar do Dia</span>
+                    <span class="chart-label">Ciclo Solar do Dia · Estação</span>
                     <span class="chart-card__meta-chip" id="solarTodayDuration" hidden></span>
                     <div class="solar-day-chart">
-                        <canvas aria-label="Ciclo solar do dia selecionado" class="plot plot--solar-day" id="plotSolarToday" role="img"></canvas>
+                        <canvas aria-label="Ciclo solar da estação no dia selecionado" class="plot plot--solar-day" id="plotSolarToday" role="img"></canvas>
                     </div>
                     <div class="solar-day-strip" hidden></div>
                     <div id="stationSolarMap" class="solar-map-slot"></div>
@@ -430,7 +443,7 @@
     <script defer src="scripts/charts/moon.js?v=20260622-6"></script>
     <script defer src="scripts/firebase-service.js?v=20261206-1"></script>
     <script defer src="scripts/auth/auth-service.js?v=20260623-1"></script>
-    <script defer src="scripts/external/browser-location-service.js?v=20261209-3"></script>
+    <script defer src="scripts/external/browser-location-service.js?v=20261210-1"></script>
     <script defer src="scripts/external/external-weather-service.js?v=20261206-1"></script>
     <script defer src="scripts/ui/ui.js?v=20261126-1"></script>
     <script defer src="scripts/charts/zoom.js?v=20261209-2"></script>
@@ -439,9 +452,9 @@
     <script defer src="scripts/views/quarto-view.js?v=20261126-2"></script>
     <script defer src="scripts/views/aquario-view.js?v=20261023-2"></script>
     <script defer src="scripts/views/sala-view.js?v=20261126-2"></script>
-    <script defer src="scripts/views/solar-view.js?v=20261209-2"></script>
-    <script defer src="scripts/views/solar-map.js?v=20261209-7"></script>
-    <script defer src="scripts/views/estacao-view.js?v=20261209-5"></script>
+    <script defer src="scripts/views/solar-view.js?v=20261213-1"></script>
+    <script defer src="scripts/views/solar-map.js?v=20261213-1"></script>
+    <script defer src="scripts/views/estacao-view.js?v=20261213-1"></script>
     <script defer src="scripts/views/public-weather-view.js?v=20261209-5"></script>
     <script defer src="scripts/main.js?v=20261209-2"></script>
 </body>

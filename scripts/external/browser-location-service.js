@@ -116,21 +116,21 @@
     function configurarEntrada(recipiente, consultar) {
         if (!recipiente) return;
         recipiente.innerHTML = `
-            <details class="coordinates-entry">
-                <summary>Informar coordenadas</summary>
-                <form>
-                    <label>Latitude e longitude
-                        <input type="text" autocomplete="off" spellcheck="false" required placeholder="-16.73, -49.29">
-                    </label>
-                    <button type="submit" class="toolbar-button">Consultar este ponto</button>
-                    <p role="status"></p>
-                </form>
-            </details>`;
-        const detalhes = recipiente.firstElementChild;
-        const formulario = detalhes.querySelector("form");
+            <form class="coordinates-entry">
+                <label for="stationCoordinatesInput">Latitude e longitude</label>
+                <input id="stationCoordinatesInput" type="text" autocomplete="off" spellcheck="false"
+                    aria-describedby="stationCoordinatesError" required placeholder="Ex.: -16.73, -49.29">
+                <button type="submit" class="environment-insights__location">Consultar este ponto</button>
+                <p id="stationCoordinatesError" role="status"></p>
+            </form>`;
+        const formulario = recipiente.firstElementChild;
         const entrada = formulario.querySelector("input");
         const estado = formulario.querySelector("p");
         const botao = formulario.querySelector("button");
+        entrada.addEventListener("input", () => {
+            entrada.removeAttribute("aria-invalid");
+            estado.textContent = "";
+        });
         formulario.addEventListener("submit", async evento => {
             evento.preventDefault();
             if (botao.disabled) return;
@@ -149,7 +149,6 @@
             formulario.reset();
             entrada.removeAttribute("aria-invalid");
             estado.textContent = "";
-            detalhes.open = false;
         };
     }
 

@@ -54,7 +54,7 @@
                             <p class="solar-map__reading"></p>
                             <div class="solar-map__legend">
                                 <strong>Linha amarela com números</strong>
-                                <p>Trajetória aparente do Sol na data selecionada. Cada número representa uma hora do dia, e cada ponto indica a posição solar naquele horário.</p>
+                                <p>Trajetória aparente do Sol no local consultado, na data selecionada. Cada número representa uma hora do dia, e cada ponto indica a posição solar naquele horário.</p>
                             </div>
                         </div>
                     </div>

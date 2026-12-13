@@ -5,7 +5,7 @@ import { performance } from "node:perf_hooks";
 
 const contexto = {
     Date,
-    document: { getElementById: () => ({ getContext: () => ({}) }) },
+    document: { getElementById: id => Object.values(contexto.AppConfig.ids.charts).includes(id) ? { getContext: () => ({}) } : null },
 };
 contexto.window = contexto;
 contexto.AppConfig = {

@@ -61,18 +61,16 @@
             mensagemVazia: `Sem dados comparativos de umidade em ${dataSelecionada.replace(/-/g, "/")}.`,
         });
         dataMapaSolar = dataSelecionada.split("-").reverse().join("-");
-        const cicloLocal = atualizarMapaSolar();
-        if (dadosMaisRecentes.solar || cicloLocal) {
+        atualizarMapaSolar();
+        if (dadosMaisRecentes.solar) {
             window.SolarView.render({
-                data: dadosMaisRecentes.solar || {},
+                data: dadosMaisRecentes.solar,
                 selectedDate: dataSelecionada,
                 chartInstances: instanciasGraficos,
                 defaults: padroes,
                 colors: cores,
                 ensureChart: garantirGrafico,
-                ui: interfaceUsuario,
-                cicloLocal,
-                fusoHorario: fusoMapaSolar
+                ui: interfaceUsuario
             });
         } else {
             window.SolarView?.limparFaixa?.();
@@ -97,23 +95,6 @@
         window.SolarMap?.atualizar(
             document.getElementById("stationSolarMap"), pontoConsultaClima, fusoMapaSolar, calculoSolarLocal?.ciclo, dataMapaSolar
         );
-        return calculoSolarLocal?.ciclo;
-    }
-
-    function atualizarCicloSolarDaConsulta() {
-        const cicloLocal = atualizarMapaSolar();
-        if (!dependenciasGraficos || !cicloLocal) return;
-        const { instanciasGraficos, padroes, cores, interfaceUsuario } = dependenciasGraficos;
-        window.SolarView.renderDia({
-            data: ultimosDadosInternos?.solar || {},
-            selectedDate: dataMapaSolar.split("-").reverse().join("-"),
-            chartInstances: instanciasGraficos,
-            defaults: padroes,
-            colors: cores,
-            ui: interfaceUsuario,
-            cicloLocal,
-            fusoHorario: fusoMapaSolar
-        });
     }
 
     function renderizarInsightsAmbientais(dadosMaisRecentes) {
@@ -189,12 +170,10 @@
         if (detalhes) {
             // Apenas condicoes favoraveis podem sair da area sempre visivel.
             detalhes.replaceChildren();
-            const acao = recipiente.querySelector(".environment-insight__action");
-            if (acao) recipiente.appendChild(acao);
             recipiente.querySelectorAll(".environment-insight--favoravel").forEach(card => detalhes.appendChild(card));
             document.getElementById("stationEnvironmentDetails").hidden = !detalhes.childElementCount;
         }
-        document.getElementById("environmentLocationButton")?.addEventListener("click", () => consultarClimaExterno());
+        atualizarControlesLocalizacao();
     }
 
     async function consultarClimaExterno(ponto) {
@@ -216,7 +195,7 @@
             fusoMapaSolar = undefined;
             dataMapaSolar ??= window.ClimateData.dataAtual().split("-").reverse().join("-");
             calculoSolarLocal = null;
-            atualizarCicloSolarDaConsulta();
+            atualizarMapaSolar();
             renderizarInsightsAmbientais(ultimosDadosInternos || {});
             renderizarGraficoChuvaExterna();
             const dados = await window.ExternalWeatherService.buscarPorCoordenadas({
@@ -227,13 +206,19 @@
             if (geracao !== geracaoConsultaExterna) return;
             dadosExternosAtuais = dados;
             fusoMapaSolar = dados.fusoHorario;
-            atualizarCicloSolarDaConsulta();
+            atualizarMapaSolar();
             estadoConsultaExterna = "sucesso";
             mensagemConsultaExterna = `Clima externo atualizado às ${formatarHoraData(dadosExternosAtuais.atualizadoEm)}.`;
         } catch (erro) {
             if (geracao !== geracaoConsultaExterna) return;
-            estadoConsultaExterna = "erro";
-            mensagemConsultaExterna = erro?.message || "Não foi possível consultar o clima externo.";
+            if (erro?.codigo === "localizacao_imprecisa") {
+                estadoConsultaExterna = "imprecisa";
+                mensagemConsultaExterna = "Localização imprecisa";
+                alternarEntradaCoordenadas(true, document.activeElement === document.body || document.activeElement === botaoLocalizacao);
+            } else {
+                estadoConsultaExterna = "erro";
+                mensagemConsultaExterna = erro?.message || "Não foi possível consultar o clima externo.";
+            }
         }
 
         renderizarInsightsAmbientais(ultimosDadosInternos || {});
@@ -249,7 +234,6 @@
                 classe: "indisponivel",
                 descricao: "Probabilidade e intensidade nas próximas 6h.",
                 detalhe: "",
-                acao: montarAcaoLocalizacao(),
             });
         }
 
@@ -261,7 +245,6 @@
             classe: chuva.classe,
             descricao: chuva.descricao,
             detalhe: chuva.classe === "indisponivel" ? "Sem previsão horária" : window.ClimateInsightsAmbientais.formatarDetalhesChuva(chuva),
-            acao: montarAcaoLocalizacao(),
         });
     }
 
@@ -343,7 +326,7 @@
         });
     }
 
-    function montarCardInsight({ titulo, valor, status: estado, classe, descricao, detalhe, acao = "" }) {
+    function montarCardInsight({ titulo, valor, status: estado, classe, descricao, detalhe }) {
         const detalheHtml = detalhe ? `<span class="environment-insight__detail">${detalhe}</span>` : "";
         return `
             <article class="environment-insight environment-insight--${classe}">
@@ -354,29 +337,23 @@
                 <strong>${valor}</strong>
                 <p>${descricao}</p>
                 ${detalheHtml}
-                ${acao}
             </article>
         `;
     }
 
-    function montarAcaoLocalizacao() {
-        const mensagem = mensagemConsultaExterna
-            ? `<span class="environment-insight__feedback environment-insight__feedback--${estadoConsultaExterna}" role="status">${mensagemConsultaExterna}</span>`
-            : "";
-
-        return `
-            <div class="environment-insight__action">
-                ${mensagem}
-                <button class="environment-insights__location" id="environmentLocationButton" type="button" ${estadoConsultaExterna === "carregando" ? "disabled" : ""}>
-                    ${textoBotaoLocalizacao()}
-                </button>
-            </div>
-        `;
+    function atualizarControlesLocalizacao() {
+        if (!botaoLocalizacao || !feedbackLocalizacao) return;
+        const mensagem = mensagemConsultaExterna || "Chuva, UV e mapa solar";
+        feedbackLocalizacao.className = `environment-insight__feedback environment-insight__feedback--${estadoConsultaExterna}`;
+        if (feedbackLocalizacao.textContent !== mensagem) feedbackLocalizacao.textContent = mensagem;
+        botaoLocalizacao.disabled = estadoConsultaExterna === "carregando";
+        botaoLocalizacao.textContent = textoBotaoLocalizacao();
     }
 
     function textoBotaoLocalizacao() {
         if (estadoConsultaExterna === "carregando") return "Consultando...";
-        return dadosExternosAtuais ? "Atualizar clima externo" : "Usar localização para chuva, UV e mapa solar";
+        if (estadoConsultaExterna === "imprecisa") return "Tentar novamente";
+        return dadosExternosAtuais ? "Atualizar clima externo" : "Usar localização";
     }
 
     function formatarHoraData(dados) {
@@ -768,9 +745,22 @@
         return valores.reduce((soma, valor) => soma + valor, 0) / valores.length;
     }
 
-    const limparEntradaCoordenadas = window.BrowserLocationService?.configurarEntrada?.(
-        document.getElementById("stationCoordinates"), consultarClimaExterno
-    );
+    const botaoLocalizacao = document.getElementById("environmentLocationButton");
+    const feedbackLocalizacao = document.getElementById("stationLocationFeedback");
+    const botaoCoordenadas = document.getElementById("stationCoordinatesToggle");
+    const painelCoordenadas = document.getElementById("stationCoordinates");
+
+    function alternarEntradaCoordenadas(aberta, focar = false) {
+        if (!botaoCoordenadas || !painelCoordenadas) return;
+        painelCoordenadas.hidden = !aberta;
+        botaoCoordenadas.setAttribute("aria-expanded", String(aberta));
+        botaoCoordenadas.textContent = aberta ? "Ocultar coordenadas" : "Informar coordenadas";
+        if (focar) painelCoordenadas.querySelector("input")?.focus();
+    }
+
+    const limparEntradaCoordenadas = window.BrowserLocationService?.configurarEntrada?.(painelCoordenadas, consultarClimaExterno);
+    botaoLocalizacao?.addEventListener("click", () => consultarClimaExterno());
+    botaoCoordenadas?.addEventListener("click", () => alternarEntradaCoordenadas(painelCoordenadas.hidden, painelCoordenadas.hidden));
 
     window.EstacaoView = {
         iniciarSessao: () => { sessaoAtiva = true; },
@@ -784,6 +774,7 @@
             atualizarMapaSolar();
             window.SolarView?.limparFaixa?.();
             limparEntradaCoordenadas?.();
+            alternarEntradaCoordenadas(false);
             ultimosDadosInternos = null;
             estadoConsultaExterna = "ocioso";
             mensagemConsultaExterna = "";

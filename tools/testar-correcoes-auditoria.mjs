@@ -222,14 +222,34 @@ try {
             } },
         });
     });
+    const viewportOriginal = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
     const faixaPrivada = page.locator("#chart-container-sun-today .solar-day-strip__now");
     await faixaPrivada.waitFor();
     assert.equal(await faixaPrivada.innerText(), "Agora · 17:24");
     assert.equal(await page.evaluate(() => !!window.SunCalc), false, "Antes de compartilhar, o gráfico lê os dados da estação");
+    const estadoSolarPrivado = () => page.locator("#plotSolarToday").evaluate(canvas => ({
+        horarios: window.Chart.getChart(canvas).$solarDayTimes,
+        duracao: document.getElementById("solarTodayDuration").textContent,
+        faixa: canvas.closest(".chart-card").querySelector(".solar-day-strip").style.getPropertyValue("--faixas-sol"),
+    }));
+    const cicloAntesDaLocalizacao = await estadoSolarPrivado();
     const alturaSolarPrivado = await page.locator("#plotSolarToday").evaluate(canvas => canvas.clientHeight);
     await page.locator("#environmentLocationButton").click();
     await page.getByText("Permissão negada", { exact: false }).first().waitFor();
     assert.equal(await page.locator("#stationSolarMap summary").count(), 0);
+    await page.evaluate(() => {
+        window.BrowserLocationService.obterLocalizacaoAtual = async () => {
+            throw Object.assign(new Error("Localização imprecisa"), { codigo: "localizacao_imprecisa" });
+        };
+    });
+    await page.locator("#environmentLocationButton").click();
+    await page.locator("#stationLocationFeedback").getByText("Localização imprecisa").waitFor();
+    const botaoCoordenadas = page.locator("#stationCoordinatesToggle");
+    const coordenadasPrivadas = page.locator("#stationCoordinates");
+    await coordenadasPrivadas.locator("input").waitFor();
+    assert.equal(await botaoCoordenadas.getAttribute("aria-expanded"), "true");
+    assert.equal(await coordenadasPrivadas.locator("input").evaluate(el => el === document.activeElement), true);
     await page.evaluate(() => {
         window.ExternalWeatherService.buscarPorCoordenadas = requisicao => new Promise(resolve => {
             window.pontoClimaTeste = requisicao;
@@ -237,8 +257,9 @@ try {
         });
     });
     assert.equal(await page.locator("#stationSolarMap summary").count(), 0);
-    const coordenadasPrivadas = page.locator("#stationCoordinates");
-    await coordenadasPrivadas.locator("summary").click();
+    await botaoCoordenadas.click();
+    assert.equal(await coordenadasPrivadas.isVisible(), false);
+    await botaoCoordenadas.press("Enter");
     await coordenadasPrivadas.locator("input").fill('23°30\'00.0"S 46°30\'00.0"W');
     await coordenadasPrivadas.locator("button").click();
     await page.waitForFunction(() => !!window.resolverClimaTeste);
@@ -261,18 +282,36 @@ try {
         return [sunrise, zenith, sunset].map(window.ClimateData.formatTime);
     }, id);
     assert.notEqual(horariosHoje[0], "06:00");
-    assert.deepEqual(await horariosDoGrafico("plotSolarToday"), horariosHoje);
+    assert.deepEqual(await estadoSolarPrivado(), cicloAntesDaLocalizacao, "A localização não deve alterar o ciclo da estação no celular");
+    await page.evaluate(snapshot => {
+        snapshot.atualizadoEm = new Date(snapshot.atualizadoEm);
+        window.resolverClimaTeste(snapshot);
+    }, sp);
+    await page.getByText(/Clima externo atualizado/).waitFor();
+    assert.deepEqual(await estadoSolarPrivado(), cicloAntesDaLocalizacao);
+    await page.setViewportSize(viewportOriginal);
+    await page.evaluate(() => {
+        window.BrowserLocationService.obterLocalizacaoAtual = async () => ({
+            latitude: -15.8, longitude: -47.9, precisao: 12,
+        });
+    });
+    await page.locator("#environmentLocationButton").click();
+    await page.waitForFunction(() => window.pontoClimaTeste.latitude === -15.8);
+    await page.locator("#stationSolarMap canvas").waitFor();
+    assert.deepEqual(await estadoSolarPrivado(), cicloAntesDaLocalizacao, "A localização não deve alterar o ciclo da estação no desktop");
+    const horariosPontoAtual = await page.locator("#stationSolarMap dd").allTextContents();
+    assert.notDeepEqual(horariosPontoAtual, horariosHoje);
     await page.locator("#selectedDate").fill("2026-06-21");
     assert.equal(await dataMapaPrivado.innerText(), "21/06/2026");
     await page.locator("#stationSolarMap canvas").waitFor();
-    assert.notDeepEqual(await page.locator("#stationSolarMap dd").allTextContents(), horariosHoje);
-    assert.deepEqual(await horariosDoGrafico("plotSolarToday"), await page.locator("#stationSolarMap dd").allTextContents());
+    assert.notDeepEqual(await page.locator("#stationSolarMap dd").allTextContents(), horariosPontoAtual);
     await page.locator("#btnToday").click();
     assert.equal(await dataMapaPrivado.innerText(), "09/12/2026");
     await page.locator("#stationSolarMap canvas").waitFor();
-    assert.deepEqual(await page.locator("#stationSolarMap dd").allTextContents(), horariosHoje);
+    assert.deepEqual(await page.locator("#stationSolarMap dd").allTextContents(), horariosPontoAtual);
+    assert.deepEqual(await estadoSolarPrivado(), cicloAntesDaLocalizacao);
     await page.locator("#stationSolarMap .solar-map__basemap-status").waitFor();
-    assert.match(await page.locator("#stationSolarMap .solar-map__accuracy").innerText(), /Ponto informado por coordenadas/);
+    assert.match(await page.locator("#stationSolarMap .solar-map__accuracy").innerText(), /Localização do navegador.*12 m/);
     assert.equal(await page.locator("#stationSolarMap dt").count(), 3);
     await page.unroute(mapaBase);
     await page.evaluate(() => { window.alterarUsuarioTeste(null); window.resolverClimaTeste({ origem: { rotulo: "Origem privada tardia" } }); });

@@ -30,9 +30,9 @@ const contexto = {
         colors: { text: "#fff" },
     },
     document: {
-        getElementById: id => ({
+        getElementById: id => Object.values(contexto.AppConfig.ids.charts).includes(id) ? {
             getContext: () => ({ canvas: id === "temperatura" ? canvasTemperatura : canvasUmidade, clearRect: () => {} }),
-        }),
+        } : null,
     },
     ClimateUI: { renderRollingPeriod: () => {} },
     ClimateChartSync: {
