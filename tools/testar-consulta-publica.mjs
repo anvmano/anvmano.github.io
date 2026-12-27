@@ -18,7 +18,7 @@ const dados = {
     dataLocal: "2026-12-09",
     origem: { tipo: "coordenadas", rotulo: "Ponto informado por coordenadas",
         latitude: -21.123456, longitude: -45.654321, precisao: 15, cep: "01234567" },
-    climaAtual: { temperatura: 24.5, umidade: 55, extra: { latitude: -21.123456 } },
+    climaAtual: { velocidadeVento: 9, rajadaVento: 20, direcaoVento: 0, temperatura: 24.5, umidade: 55, extra: { latitude: -21.123456 } },
     aqi: { valor: null },
     previsaoDiaria: {},
     previsaoCurtoPrazo: [],
@@ -44,7 +44,7 @@ async function iniciarModoPublico(pagina, resposta) {
         "scripts/config.js", "scripts/data/data-utils.js", "scripts/data/environmental-insights.js",
         "scripts/charts/chart-utils.js", "scripts/charts/rain.js", "scripts/charts/solar.js",
         "scripts/charts/season.js", "scripts/charts/moon.js", "scripts/charts/aqi.js", "scripts/ui/ui.js",
-        "scripts/external/browser-location-service.js", "scripts/views/public-weather-view.js",
+        "scripts/external/browser-location-service.js", "scripts/data/vento.js", "scripts/views/vento-view.js", "scripts/views/public-weather-view.js",
     ]) await pagina.addScriptTag({ path });
     await pagina.evaluate(dadosSimulados => {
         window.chamadasClima = [];
@@ -86,6 +86,7 @@ test("modo público persiste só o resultado permitido e o restaura após recarr
     await iniciarModoPublico(pagina, null);
     await pagina.locator(".public-location").waitFor();
     assert.match(await pagina.locator("#publicResults").innerText(), /24[.,]5/);
+    assert.match(await pagina.locator("#publicWind").innerText(), /Vento de norte · 0°/);
     assert.match(await pagina.locator("#publicSearchStatus").textContent(), /sessão restaurada/);
     assert.deepEqual(await pagina.evaluate(() => window.chamadasClima), []);
 });
@@ -134,6 +135,7 @@ for (const [nome, cidades] of [
         }
         await pagina.locator(".public-location").waitFor();
         assert.match(await pagina.locator(".public-location").innerText(), /São Carlos - SP/);
+        assert.match(await pagina.locator("#publicWind").innerText(), /Vento de norte · 0°/);
         assert.equal(await lista.isVisible(), false);
         assert.deepEqual(await pagina.evaluate(() => window.chamadasClima), ["São Carlos - SP"]);
     });

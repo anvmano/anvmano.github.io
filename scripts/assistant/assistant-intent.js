@@ -86,7 +86,7 @@
             }
 
             Regras:
-            - Perguntas sobre chuva, chance de chover, previsão do tempo ou condições meteorológicas externas usam métrica "clima_externo" e ambiente "estacao". Nunca substitua por umidade/pressão dos sensores internos.
+            - Perguntas sobre vento, ventos, ventania, rajadas, calmaria, Beaufort, de onde está soprando, chuva, chance de chover, previsão do tempo ou condições meteorológicas externas usam métrica "clima_externo" e ambiente "estacao". Nunca substitua por umidade/pressão dos sensores internos.
             - "últimos dias", "esses últimos dias" ou frase parecida significa últimos ${DIAS_RECENTES_PADRAO} dias.
             - "últimas 24 horas", "últimas 24h" ou frase parecida deve usar periodo.tipo "ultimas_24h".
             - "dia mais frio" usa menor média diária, exceto se pedir explicitamente menor registro.

@@ -5,6 +5,7 @@
     const canvasTemperatura = document.getElementById(ids.charts.globalTemperature).getContext("2d");
     const canvasUmidade = document.getElementById(ids.charts.globalHumidity).getContext("2d");
     const canvasChuva = document.getElementById(ids.charts.rain);
+    let dadosVentoExibidos = null;
     let dadosExternosAtuais = null;
     let estadoConsultaExterna = "ocioso";
     let mensagemConsultaExterna = "";
@@ -22,7 +23,7 @@
         ultimosDadosInternos = dadosMaisRecentes;
         renderizarResumoGlobal(dadosMaisRecentes, dataSelecionada);
         renderizarInsightsAmbientais(dadosMaisRecentes);
-        renderizarGraficoChuvaExterna();
+        renderizarClimaExterno();
         renderizarLinhaEstacoes();
         renderizarResumoLua(dataSelecionada);
         renderizarGraficoComparativo({
@@ -197,7 +198,7 @@
             calculoSolarLocal = null;
             atualizarMapaSolar();
             renderizarInsightsAmbientais(ultimosDadosInternos || {});
-            renderizarGraficoChuvaExterna();
+            renderizarClimaExterno();
             const dados = await window.ExternalWeatherService.buscarPorCoordenadas({
                 latitude: localizacao.latitude,
                 longitude: localizacao.longitude,
@@ -222,7 +223,7 @@
         }
 
         renderizarInsightsAmbientais(ultimosDadosInternos || {});
-        renderizarGraficoChuvaExterna();
+        renderizarClimaExterno();
     }
 
     function montarCardPrevisaoChuva(chuva, climaAtual) {
@@ -248,11 +249,24 @@
         });
     }
 
-    function renderizarGraficoChuvaExterna() {
-        const recipiente = document.getElementById(ids.chartContainers.rain);
+    function renderizarClimaExterno() {
         const dependencias = dependenciasGraficos;
-        if (!recipiente || !canvasChuva || !dependencias) return;
+        if (!dependencias) return;
 
+        if (dadosVentoExibidos !== dadosExternosAtuais && window.VentoView) {
+            const janela = dadosExternosAtuais && window.ClimateData.montarJanelaObservadaEPrevista(
+                dadosExternosAtuais.seriesHorarias, dadosExternosAtuais.atualizadoEm
+            );
+            window.VentoView.renderizar(document.getElementById("stationWind"), dadosExternosAtuais,
+                dependencias.instanciasGraficos, "estacao", janela);
+            dadosVentoExibidos = dadosExternosAtuais;
+        }
+        renderizarGraficoChuvaExterna(dependencias);
+    }
+
+    function renderizarGraficoChuvaExterna(dependencias) {
+        const recipiente = document.getElementById(ids.chartContainers.rain);
+        if (!recipiente || !canvasChuva) return;
         const id = canvasChuva.id;
         if (!dadosExternosAtuais) {
             recipiente.hidden = true;
@@ -343,7 +357,7 @@
 
     function atualizarControlesLocalizacao() {
         if (!botaoLocalizacao || !feedbackLocalizacao) return;
-        const mensagem = mensagemConsultaExterna || "Chuva, UV e mapa solar";
+        const mensagem = mensagemConsultaExterna || "Chuva, vento, UV e mapa solar";
         feedbackLocalizacao.className = `environment-insight__feedback environment-insight__feedback--${estadoConsultaExterna}`;
         if (feedbackLocalizacao.textContent !== mensagem) feedbackLocalizacao.textContent = mensagem;
         botaoLocalizacao.disabled = estadoConsultaExterna === "carregando";
@@ -779,7 +793,7 @@
             estadoConsultaExterna = "ocioso";
             mensagemConsultaExterna = "";
             renderizarInsightsAmbientais({});
-            renderizarGraficoChuvaExterna();
+            renderizarClimaExterno();
         },
         render: renderizar,
         renderSummary: renderizarResumoGlobal,

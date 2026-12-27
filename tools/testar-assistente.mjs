@@ -63,8 +63,19 @@ function carregarScript(caminhoRelativo) {
     "scripts/assistant/assistant-planner.js",
     "scripts/assistant/assistant-solar.js",
     "scripts/assistant/assistant-aqi.js",
+    "scripts/data/vento.js",
+    "scripts/assistant/assistant-weather.js",
     "scripts/assistant/assistant-query.js",
 ].forEach(carregarScript);
+
+const memoriaVento = { source: "clima_externo", vento: { variavel: "maxima", modo: "dia" } };
+for (const pergunta of ["Quanto está ventando?", "Tem ventania?", "E a rajada?", "De onde está soprando?", "Beaufort agora?", "E a mínima?"]) {
+    verificar.equal(contexto.ClimateAssistant.weather.isWeatherQuestion(pergunta, memoriaVento), true);
+}
+for (const pergunta of ["E a temperatura do quarto?", "E a umidade?", "E a pressão na sala?"]) {
+    verificar.equal(contexto.ClimateAssistant.weather.isWeatherQuestion(pergunta, memoriaVento), false);
+}
+verificar.equal(contexto.ClimateAssistant.weather.isWeatherQuestion("E a mínima?", null), false);
 
 const contextoPergunta = {
     activeTab: "Tab1",

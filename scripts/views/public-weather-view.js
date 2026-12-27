@@ -322,6 +322,7 @@
                 <section class="moon-summary public-moon" id="publicMoonSummary"></section>
             </div>
             ${montarSecaoInsightsPublicos(insights, dados.climaAtual)}
+            <div id="publicWind"></div>
             <div class="charts-grid public-metric-charts" tabindex="0" aria-label="Gráficos climáticos; deslize horizontalmente para alternar no celular">
                 ${cardCanvas("publicChartTemperature", "Temperatura", "Temperatura externa")}
                 ${cardCanvas("publicChartFeelsLike", "Sensação Térmica", "Sensação térmica externa")}
@@ -357,6 +358,7 @@
         });
         publicarEventosSolares(dados);
         const janelaGraficos = montarJanelaObservadaEPrevista(dados.seriesHorarias, dados.atualizadoEm);
+        window.VentoView?.renderizar(document.getElementById("publicWind"), dados, graficos, "publico", janelaGraficos);
         renderizarGraficoLinha("publicChartTemperature", janelaGraficos, "temperatura", "Temperatura", "°C", window.AppConfig.colors.blue);
         renderizarGraficoLinha("publicChartFeelsLike", janelaGraficos, "sensacaoTermica", "Sensação térmica", "°C", window.AppConfig.colors.green);
         renderizarGraficoLinha("publicChartHumidity", janelaGraficos, "umidade", "Umidade", "%", window.AppConfig.colors.purple);
@@ -505,6 +507,7 @@
                     <span>A partir do 8º dia, a previsão possui maior incerteza</span>
                 </div>
                 <div class="public-forecast-map" id="publicForecastMap" role="group" aria-label="Resumo diário de temperatura máxima, chuva e índice UV"></div>
+                <p id="publicWindDay" class="wind-day"></p>
                 <div class="charts-grid public-forecast-charts" tabindex="0" aria-label="Gráficos da previsão de 15 dias; deslize horizontalmente para alternar no celular">
                     ${cardCanvas("publicChartForecastTemperature", "Temperatura mínima e máxima", "Temperaturas mínima e máxima previstas para 15 dias")}
                     ${cardCanvas("publicChartForecastRain", "Chuva", "Probabilidade e volume de chuva previstos para 15 dias")}
@@ -749,9 +752,17 @@
     function configurarInteracaoMapaPrevisao(dias) {
         const mapa = document.getElementById("publicForecastMap");
         if (!mapa) return;
+        const detalhe = document.getElementById("publicWindDay");
+        function mostrarVento(indice) {
+            if (detalhe && dias[indice] && window.VentoView) {
+                detalhe.textContent = formatarDataCurta(dias[indice].data) + " · " + window.VentoView.detalheDia(dias[indice]);
+            }
+        }
+        mostrarVento(0);
         mapa.querySelectorAll("[data-forecast-index]").forEach(botao => {
             const ativar = () => {
                 const indice = Number(botao.dataset.forecastIndex);
+                mostrarVento(indice);
                 destacarDiaPrevisao(indice);
                 window.ClimateChartSync?.sincronizarIndice(GRUPO_PREVISAO_QUINZE_DIAS, indice, dias[indice]?.data);
             };
@@ -921,39 +932,7 @@
     }
 
     function montarJanelaObservadaEPrevista(seriesDados, atualizadoEm, horasPrevisao = HORAS_PREVISAO_GRAFICOS) {
-        const fim = atualizadoEm instanceof Date && !Number.isNaN(atualizadoEm.getTime()) ? atualizadoEm : new Date();
-        const inicio = new Date(fim.getTime() - 24 * 60 * 60 * 1000);
-        const inicioPrevisao = new Date(fim);
-        inicioPrevisao.setUTCMinutes(0, 0, 0);
-        inicioPrevisao.setUTCHours(inicioPrevisao.getUTCHours() + 1);
-        const fimPrevisao = new Date(inicioPrevisao.getTime() + horasPrevisao * 60 * 60 * 1000);
-        const resultado = {
-            horarios: [],
-            tipos: [],
-            temperatura: [],
-            sensacaoTermica: [],
-            umidade: [],
-            pressao: [],
-            indiceAgora: -1,
-        };
-
-        (seriesDados?.horarios || []).forEach((horario, indice) => {
-            const dataHora = new Date(horario);
-            if (Number.isNaN(dataHora.getTime())) return;
-            const eMedido = dataHora >= inicio && dataHora <= fim;
-            const ePrevisao = dataHora >= inicioPrevisao && dataHora < fimPrevisao;
-            if (!eMedido && !ePrevisao) return;
-
-            resultado.horarios.push(horario);
-            resultado.tipos.push(eMedido ? "medido" : "previsao");
-            resultado.temperatura.push(seriesDados.temperatura?.[indice] ?? null);
-            resultado.sensacaoTermica.push(seriesDados.sensacaoTermica?.[indice] ?? null);
-            resultado.umidade.push(seriesDados.umidade?.[indice] ?? null);
-            resultado.pressao.push(seriesDados.pressao?.[indice] ?? null);
-            if (eMedido) resultado.indiceAgora = resultado.horarios.length - 1;
-        });
-
-        return resultado;
+        return window.ClimateData.montarJanelaObservadaEPrevista(seriesDados, atualizadoEm, horasPrevisao);
     }
 
     function numeroValido(valor) {

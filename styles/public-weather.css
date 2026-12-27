@@ -801,3 +801,64 @@
         min-height: 48px;
     }
 }
+
+/* Vento externo nos dois painéis */
+.wind-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    margin-bottom: 1rem;
+    color: var(--text-secondary);
+    font-size: .87rem;
+    line-height: 1.55;
+    font-variant-numeric: tabular-nums;
+}
+.wind-panel summary {
+    cursor: pointer;
+    padding: 1rem;
+    color: var(--text-primary);
+    border-radius: inherit;
+}
+.wind-panel summary:focus-visible { outline: 2px solid var(--accent); }
+.wind-panel > summary {
+    display: grid;
+    grid-template-columns: 6rem repeat(3, 1fr) auto;
+    align-items: center;
+    gap: 1rem;
+}
+.wind-panel > summary::-webkit-details-marker { display: none; }
+.wind-panel > summary span span, .wind-panel > summary strong { display: block; }
+.wind-panel > summary strong { font-size: 1.55rem; line-height: 1.35; }
+.wind-panel > summary span span, .wind-day { color: var(--text-secondary); }
+.wind-action, .wind-dial, .wind-days summary { color: var(--accent); }
+.wind-action::after { content: " ＋"; }
+.wind-panel[open] .wind-action::after { content: " −"; }
+.wind-dial { width: 100%; }
+.wind-dial text { fill: var(--text-primary); font: 600 11px var(--font); text-anchor: middle; }
+.wind-content { padding: 1rem; border-top: 1px solid var(--border); }
+.wind-content h3, .wind-content strong, .wind-stats dd { color: var(--text-primary); }
+.wind-content p, .wind-day { margin: .6rem 0; font-size: .84rem; }
+.wind-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin: .8rem 0; }
+.wind-stats dd { margin: 0; font-weight: 600; }
+.wind-rose { display: flex; align-items: center; gap: 1rem; margin-block: 1rem; }
+.wind-rose svg { flex: none; width: min(14rem, 100%); }
+.wind-days summary { padding: .8rem 0; }
+.wind-days p { padding-top: .6rem; border-top: 1px solid var(--border); }
+.wind-days strong { margin-right: .5rem; }
+@media (min-width: 1080px) {
+    .wind-history { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 1.5rem; }
+    .wind-stats { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 940px) {
+    .wind-panel > summary { grid-template-columns: 5rem 1fr 1fr; }
+    .wind-panel > summary > span:nth-child(4) { grid-column: 1 / 3; }
+    .wind-action { text-align: right; }
+    .wind-stats { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 620px) {
+    .wind-panel > summary { grid-template-columns: 4.5rem 1fr; gap: .65rem; padding: .85rem; }
+    .wind-panel > summary > span:nth-child(n+3) { grid-column: 1 / -1; }
+    .wind-panel > summary strong { font-size: 1.25rem; }
+    .wind-rose { flex-direction: column; }
+    .wind-action { text-align: left; }
+}

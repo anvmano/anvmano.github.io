@@ -312,7 +312,48 @@
         return segundos / 3600;
     }
 
+    function montarJanelaObservadaEPrevista(seriesDados, atualizadoEm, horasPrevisao = 12) {
+        const fim = atualizadoEm instanceof Date && !Number.isNaN(atualizadoEm.getTime()) ? atualizadoEm : new Date();
+        const inicio = new Date(fim.getTime() - 24 * 60 * 60 * 1000);
+        const inicioPrevisao = new Date(fim);
+        inicioPrevisao.setUTCMinutes(0, 0, 0);
+        inicioPrevisao.setUTCHours(inicioPrevisao.getUTCHours() + 1);
+        const fimPrevisao = new Date(inicioPrevisao.getTime() + horasPrevisao * 60 * 60 * 1000);
+        const resultado = {
+            horarios: [],
+            tipos: [],
+            temperatura: [],
+            sensacaoTermica: [],
+            umidade: [],
+            pressao: [],
+            velocidadeVento: [], rajadaVento: [], direcaoVento: [],
+            indiceAgora: -1,
+        };
+
+        (seriesDados?.horarios || []).forEach((horario, indice) => {
+            const dataHora = new Date(horario);
+            if (Number.isNaN(dataHora.getTime())) return;
+            const eMedido = dataHora >= inicio && dataHora <= fim;
+            const ePrevisao = dataHora >= inicioPrevisao && dataHora < fimPrevisao;
+            if (!eMedido && !ePrevisao) return;
+
+            resultado.horarios.push(horario);
+            resultado.tipos.push(eMedido ? "medido" : "previsao");
+            resultado.temperatura.push(seriesDados.temperatura?.[indice] ?? null);
+            resultado.sensacaoTermica.push(seriesDados.sensacaoTermica?.[indice] ?? null);
+            resultado.umidade.push(seriesDados.umidade?.[indice] ?? null);
+            resultado.pressao.push(seriesDados.pressao?.[indice] ?? null);
+            for (const campo of ["velocidadeVento", "rajadaVento", "direcaoVento"]) {
+                resultado[campo].push(seriesDados[campo]?.[indice] ?? null);
+            }
+            if (eMedido) resultado.indiceAgora = resultado.horarios.length - 1;
+        });
+
+        return resultado;
+    }
+
     window.ClimateData = {
+        montarJanelaObservadaEPrevista,
         dataAtual,
         parseFirebaseDate: interpretarDataFirebase,
         parseFirebaseDateTime: interpretarDataHoraFirebase,

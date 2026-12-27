@@ -267,6 +267,27 @@ async function testarContextoTabelas() {
     }
 }
 
+async function verificarVento(page, seletor, width) {
+    const painel = page.locator(seletor + " .wind-panel");
+    assert.match(await painel.locator(":scope > summary").innerText(), /Vento de nordeste · 45°/);
+    await painel.locator(":scope > summary").press("Enter");
+    await page.waitForFunction(sel => window.Chart.getChart(document.querySelector(sel + " canvas"))?.width > 0, seletor);
+    assert.equal(await painel.locator("canvas").evaluate(el => window.Chart.getChart(el).data.datasets.length), 2);
+    assert.match(await painel.innerText(), /24 de 24 horários/);
+    await painel.locator(".wind-days summary").click();
+    assert.equal(await painel.locator(".wind-days p").count(), 15);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    if ([390, 1440].includes(width)) {
+        await painel.screenshot({ style: ".app-header, .tab-toolbar { visibility: hidden !important; }", path: "ui-ux-evidence/vento/" + seletor.slice(1) + "-" + width + ".png" });
+        await painel.locator(".chart-zoom-button").click();
+        await page.locator(".plot-zoom-overlay").waitFor();
+        await page.keyboard.press("Escape");
+        await page.locator(".plot-zoom-overlay").waitFor({ state: "detached" });
+        await painel.locator(".chart-zoom-button:focus").waitFor();
+    }
+    await painel.locator(":scope > summary").press("Enter");
+}
+
 async function testarPublicoResponsivo() {
     const raiz = process.cwd();
     const executavel = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"].find(fs.existsSync);
@@ -329,6 +350,7 @@ async function testarPublicoResponsivo() {
                         const data = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + indice, 12);
                         return {
                             data: data.toISOString().slice(0, 10),
+                            velocidadeVentoMaxima: 18, rajadaVentoMaxima: 30, direcaoVentoDominante: 90,
                             temperaturaMaxima: 29 + indice / 3,
                             temperaturaMinima: 18 + indice / 4,
                             probabilidadeChuva: (indice * 13) % 100,
@@ -339,11 +361,14 @@ async function testarPublicoResponsivo() {
                     });
                     window.ExternalWeatherService.buscarPorCep = async () => ({
                         atualizadoEm: agora, origem: { tipo: "cidade", rotulo: "Campinas - São Paulo" },
-                        climaAtual: { temperatura: -12.34, sensacaoTermica: -15.6, umidade: 58, pressao: 1025.55, precipitacao: 0, chuva: 0, codigoTempo: 1, indiceUv: 6, pontoOrvalho: 17, ventoVelocidade: 8 },
+                        climaAtual: { temperatura: -12.34, sensacaoTermica: -15.6, umidade: 58, pressao: 1025.55, precipitacao: 0, chuva: 0, codigoTempo: 1, indiceUv: 6, pontoOrvalho: 17, velocidadeVento: 8, direcaoVento: 45, rajadaVento: 21 },
                         aqi: { valor: 72 }, previsaoDiaria: { indiceUvMaximo: 8 },
                         previsaoCurtoPrazo,
                         previsaoQuinzeDias,
-                        seriesHorarias: { horarios: [agora.toISOString()], temperatura: [25], sensacaoTermica: [26], umidade: [58], pressao: [1025.55] },
+                        seriesHorarias: { horarios: previsaoCurtoPrazo.map(p => p.horario),
+                            velocidadeVento: previsaoCurtoPrazo.map((_, i) => 10 + 4 * Math.sin(i)),
+                            rajadaVento: previsaoCurtoPrazo.map((_, i) => 19 + 5 * Math.cos(i)),
+                            direcaoVento: previsaoCurtoPrazo.map((_, i) => i * 12), temperatura: [25], sensacaoTermica: [26], umidade: [58], pressao: [1025.55] },
                         cicloSolar: { dawn: 5.5, sunrise: 6, zenith: 12, sunset: 18, dusk: 18.5 },
                     });
                 });
@@ -393,6 +418,7 @@ async function testarPublicoResponsivo() {
                 await page.waitForFunction(() => !!window.Chart?.getChart?.("publicChartRainPrecipitation") && !!window.Chart?.getChart?.("publicChartRainProbability"));
                 await page.waitForFunction(() => !!window.Chart?.getChart?.("publicChartForecastTemperature"));
                 assert.equal(await page.locator("#publicForecastMap [data-forecast-index]").count(), 15);
+                await verificarVento(page, "#publicWind", width);
                 assert.equal(await page.locator(".public-forecast-charts .chart-card").count(), 3);
                 assert.equal(await page.locator(".public-metric-charts .chart-card").count(), 6);
                 await page.locator('#publicForecastMap [data-forecast-index="4"]').click();
@@ -725,6 +751,44 @@ async function testarLayoutEstacao() {
             await page.evaluate(() => window.renderizarTeste(45, true));
             assert.equal(await page.locator("#environmentInsights .environment-insight--indisponivel").count(), 5);
             assert.equal(await page.locator("#stationEnvironmentDetails").isVisible(), false);
+            await page.evaluate(() => {
+                window.BrowserLocationService.obterLocalizacaoAtual = async () => ({ latitude: -23, longitude: -46 });
+                window.ExternalWeatherService.buscarPorCoordenadas = async () => {
+                    const atualizadoEm = new Date("2026-12-27T13:00:00Z");
+                    const horarios = Array.from({ length: 37 }, (_, i) => new Date(+atualizadoEm + (i - 24) * 3600000).toISOString());
+                    return { atualizadoEm, fusoHorario: "America/Sao_Paulo", origem: { rotulo: "Teste" },
+                        climaAtual: { velocidadeVento: 18, direcaoVento: 45, rajadaVento: 30 }, aqi: {}, previsaoDiaria: {},
+                        previsaoCurtoPrazo: horarios.map(horario => ({ horario, precipitacao: 0, probabilidadeChuva: 0 })),
+                        seriesHorarias: { horarios, velocidadeVento: horarios.map((_, i) => 14 + 4 * Math.cos(i)),
+                            rajadaVento: horarios.map((_, i) => 25 + 5 * Math.sin(i)), direcaoVento: horarios.map((_, i) => 30 + i % 5 * 15) },
+                        previsaoQuinzeDias: horarios.slice(0, 15).map((_, i) => ({
+                            data: new Date(+atualizadoEm + i * 86400000).toISOString().slice(0, 10),
+                            velocidadeVentoMaxima: 22, rajadaVentoMaxima: 40, direcaoVentoDominante: 45,
+                        })),
+                    };
+                };
+            });
+            await page.locator("#environmentLocationButton").click();
+            await verificarVento(page, "#stationWind", width);
+            if (width === 390) {
+                await page.evaluate(() => {
+                    const obter = window.ExternalWeatherService.buscarPorCoordenadas;
+                    window.BrowserLocationService.obterLocalizacaoAtual = async () => ({ latitude: -12, longitude: -38 });
+                    window.ExternalWeatherService.buscarPorCoordenadas = async () => {
+                        const dados = await obter();
+                        dados.climaAtual = { velocidadeVento: 0, direcaoVento: 0, rajadaVento: 5 };
+                        dados.seriesHorarias = { horarios: [] };
+                        dados.previsaoQuinzeDias = [];
+                        return dados;
+                    };
+                });
+                await page.locator("#environmentLocationButton").click();
+                await page.locator("#stationWind").getByText("Calmaria", { exact: false }).first().waitFor();
+                assert.equal(await page.locator("#stationWind canvas, #stationWind .wind-dial g").count(), 0);
+                assert.equal(await page.evaluate(() => Boolean(window.instanciasTeste.plotWind)), false);
+            }
+            await page.evaluate(() => window.EstacaoView.encerrarSessao());
+            assert.equal(await page.locator("#stationWind canvas").count(), 0);
             await page.close();
         }
         fs.writeFileSync(path.join(pasta, "medidas.json"), JSON.stringify(medidas, null, 2));

@@ -166,7 +166,7 @@
     }
 
     function renderizarMensagemInicial() {
-        adicionarMensagem("assistant", `Posso analisar os dados da estação e consultar a previsão de chuva pela API. Para o clima externo, solicitarei sua localização se necessário.\n${EXEMPLOS_CONVERSA.map(item => `• ${item}`).join("\n")}\n• Qual a chance de chuva amanhã às 15h?`);
+        adicionarMensagem("assistant", `Posso analisar os dados da estação e consultar a previsão do tempo pela API. Para o clima externo, solicitarei sua localização se necessário.\n${EXEMPLOS_CONVERSA.map(item => `• ${item}`).join("\n")}\n• Qual a chance de chuva amanhã às 15h?\n• Quanto está ventando agora?`);
     }
 
     async function aoEnviarFormulario(evento) {
@@ -239,6 +239,7 @@
             hour: intencao.hour || null,
             hourRange: intencao.hourRange || null,
             source: intencao.source || null,
+            vento: intencao.vento || null,
             weatherDate: intencao.weatherDate || null,
         };
     }

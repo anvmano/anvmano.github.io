@@ -175,9 +175,9 @@
         url.searchParams.set("past_hours", "24");
         url.searchParams.set("forecast_hours", String(horasPrevisao));
         url.searchParams.set("forecast_days", "15");
-        url.searchParams.set("current", "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,pressure_msl,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,uv_index");
-        url.searchParams.set("hourly", "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,pressure_msl,precipitation_probability,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,uv_index");
-        url.searchParams.set("daily", "temperature_2m_max,temperature_2m_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_probability_max,precipitation_sum,weather_code");
+        url.searchParams.set("current", "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,pressure_msl,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,uv_index");
+        url.searchParams.set("hourly", "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,pressure_msl,precipitation_probability,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,uv_index");
+        url.searchParams.set("daily", "temperature_2m_max,temperature_2m_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_probability_max,precipitation_sum,weather_code,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant");
 
         const resposta = await fetch(url);
         if (!resposta.ok) throw new Error("Não foi possível consultar o clima externo.");
@@ -280,6 +280,7 @@
         const atual = clima.current || {};
         const horarioAtual = atual.time ? new Date(atual.time) : new Date();
         const dataLocal = formatarDataLocal(horarioAtual, fusoHorario);
+        const previsaoCurtoPrazo = montarPrevisaoCurtoPrazo(clima.hourly);
         const eventosSolares = obterEventosSolares(clima.daily, dataLocal, fusoHorario);
         const indiceDiario = obterIndiceDiario(clima.daily, dataLocal);
 
@@ -301,10 +302,14 @@
                 codigoTempo: numeroOuNulo(atual.weather_code),
                 nebulosidade: numeroOuNulo(atual.cloud_cover),
                 velocidadeVento: numeroOuNulo(atual.wind_speed_10m),
+                direcaoVento: numeroOuNulo(atual.wind_direction_10m),
                 rajadaVento: numeroOuNulo(atual.wind_gusts_10m),
                 indiceUv: numeroOuNulo(atual.uv_index),
             },
             seriesHorarias: {
+                velocidadeVento: previsaoCurtoPrazo.map(item => item.velocidadeVento),
+                rajadaVento: previsaoCurtoPrazo.map(item => item.rajadaVento),
+                direcaoVento: previsaoCurtoPrazo.map(item => item.direcaoVento),
                 horarios: clima.hourly?.time || [],
                 temperatura: normalizarSerie(clima.hourly?.temperature_2m),
                 sensacaoTermica: normalizarSerie(clima.hourly?.apparent_temperature),
@@ -314,7 +319,7 @@
                 probabilidadeChuva: normalizarSerie(clima.hourly?.precipitation_probability),
                 precipitacao: normalizarSerie(clima.hourly?.precipitation),
             },
-            previsaoCurtoPrazo: montarPrevisaoCurtoPrazo(clima.hourly),
+            previsaoCurtoPrazo,
             previsaoDiaria: {
                 indiceUvMaximo: numeroOuNulo(clima.daily?.uv_index_max?.[indiceDiario]),
                 probabilidadeChuvaMaxima: numeroOuNulo(clima.daily?.precipitation_probability_max?.[indiceDiario]),
@@ -375,6 +380,7 @@
             codigoTempo: numeroOuNulo(porHora?.weather_code?.[indice]),
             nebulosidade: numeroOuNulo(porHora?.cloud_cover?.[indice]),
             velocidadeVento: numeroOuNulo(porHora?.wind_speed_10m?.[indice]),
+            direcaoVento: numeroOuNulo(porHora?.wind_direction_10m?.[indice]),
             rajadaVento: numeroOuNulo(porHora?.wind_gusts_10m?.[indice]),
             indiceUv: numeroOuNulo(porHora?.uv_index?.[indice]),
         }));
@@ -385,6 +391,9 @@
             const indice = indiceInicial + deslocamento;
             return {
                 data,
+                velocidadeVentoMaxima: numeroOuNulo(diario?.wind_speed_10m_max?.[indice]),
+                rajadaVentoMaxima: numeroOuNulo(diario?.wind_gusts_10m_max?.[indice]),
+                direcaoVentoDominante: numeroOuNulo(diario?.wind_direction_10m_dominant?.[indice]),
                 temperaturaMaxima: numeroOuNulo(diario?.temperature_2m_max?.[indice]),
                 temperaturaMinima: numeroOuNulo(diario?.temperature_2m_min?.[indice]),
                 probabilidadeChuva: numeroOuNulo(diario?.precipitation_probability_max?.[indice]),

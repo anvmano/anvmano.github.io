@@ -165,8 +165,47 @@ verificar.equal(urlPrevisao.searchParams.get("forecast_days"), "15");
 verificar.equal(urlPrevisao.searchParams.get("past_hours"), "24");
 verificar.equal(urlPrevisao.searchParams.get("forecast_hours"), "13");
 
+verificar.equal(climaQuinzeDias.climaAtual.direcaoVento, null);
+for (const parametro of ["current", "hourly"]) verificar.ok(urlPrevisao.searchParams.get(parametro).includes("wind_direction_10m"));
+for (const campo of ["wind_speed_10m_max", "wind_gusts_10m_max", "wind_direction_10m_dominant"]) verificar.ok(urlPrevisao.searchParams.get("daily").includes(campo));
+contextoServico.fetch = async url => {
+    if (new URL(url).hostname.startsWith("air-quality")) throw new Error("AQI indisponível");
+    return { ok: true, json: async () => ({
+        current: { time: "2026-09-28T14:00", wind_direction_10m: 0 },
+        hourly: { time: ["2026-09-28T14:00", "2026-09-28T15:00"], wind_speed_10m: [0, 5], wind_direction_10m: [0] },
+        daily: { time: datasDiarias, wind_speed_10m_max: [18], wind_gusts_10m_max: [27], wind_direction_10m_dominant: [90] },
+    }) };
+};
+const comVento = await contextoServico.ExternalWeatherService.buscarPorCoordenadas({ latitude: -16, longitude: -49 });
+verificar.equal(comVento.climaAtual.direcaoVento, 0);
+verificar.deepEqual([...comVento.seriesHorarias.direcaoVento], [0, null]);
+verificar.deepEqual([...comVento.seriesHorarias.velocidadeVento], [0, 5]);
+verificar.deepEqual([...comVento.seriesHorarias.rajadaVento], [null, null]);
+verificar.equal(comVento.previsaoQuinzeDias[0].rajadaVentoMaxima, 27);
+verificar.equal(comVento.previsaoQuinzeDias[0].direcaoVentoDominante, 90);
+verificar.equal(comVento.previsaoQuinzeDias[0].velocidadeVentoMaxima, 18);
+maquinaVirtual.runInNewContext(arquivos.readFileSync("scripts/data/vento.js", "utf8"), contextoServico);
+const vento = contextoServico.ClimateVento;
+for (const [graus, sigla] of [[0,"N"], [360,"N"], [11.25,"NNE"], [348.75,"N"], [45,"NE"], [359,"N"], [1,"N"]]) verificar.equal(vento.direcao(graus).sigla, sigla);
+verificar.equal(vento.direcao(null), null);
+verificar.equal(vento.beaufort(null), null);
+[0,1,6,12,20,29,39,50,62,75,89,103,118].forEach((limite, i) => {
+    verificar.equal(vento.beaufort(limite), i);
+    if (i) verificar.equal(vento.beaufort(limite - 0.01), i - 1);
+});
+const referencia = Date.parse("2026-12-27T03:00:00Z");
+const amostras = [[-24, 50], [-3, 4, 0, 20], [-2, 8, 90, 20], [-1, null], [0, 12], [0, 80], [1, 40]]
+    .map(([h, velocidadeVento, direcaoVento, rajadaVento]) => ({ horario: new Date(referencia + h * 3600000).toISOString(), velocidadeVento, direcaoVento, rajadaVento }));
+const resumo = vento.resumir(vento.historico(amostras, referencia));
+verificar.deepEqual([resumo.minima.valor, resumo.media, resumo.maxima.valor, resumo.tendencia.diferenca], [4,8,12,8]);
+verificar.equal(vento.intervalo(resumo.rajada.horario, "America/Rio_Branco"), "18h–19h");
+verificar.deepEqual([...resumo.predominantes], ["N","E"]);
+verificar.equal(vento.resumir([{ ...amostras[1], velocidadeVento: 0 }]).calmarias, 1);
+verificar.equal(vento.resumir([]).media, null);
+
 const contextoView = { window: {}, Date };
 contextoView.window = contextoView;
+maquinaVirtual.runInNewContext(arquivos.readFileSync("scripts/data/data-utils.js", "utf8"), contextoView);
 maquinaVirtual.runInNewContext(visualizacao, contextoView);
 
 const horarios = [];

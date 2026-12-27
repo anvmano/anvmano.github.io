@@ -17,11 +17,11 @@
         "scripts/assistant/assistant-solar.js?v=20260816-2",
         "scripts/assistant/assistant-aqi.js?v=20260614-1",
         "scripts/assistant/assistant-metrics.js?v=20261023-2",
-        "scripts/assistant/assistant-intent.js?v=20261209-1",
+        "scripts/assistant/assistant-intent.js?v=20261227-1",
         "scripts/assistant/assistant-planner.js?v=20261209-1",
-        "scripts/assistant/assistant-weather.js?v=20261209-2",
+        "scripts/assistant/assistant-weather.js?v=20261227-1",
         "scripts/assistant/assistant-query.js?v=20261206-1",
-        "scripts/assistant/assistant-ui.js?v=20261206-2",
+        "scripts/assistant/assistant-ui.js?v=20261227-1",
     ];
 
     const MODULOS_RELATORIO = [

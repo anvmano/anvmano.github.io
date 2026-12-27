@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <link href="style.css?v=20261210-1" rel="stylesheet" />
+    <link href="style.css?v=20261227-1" rel="stylesheet" />
     <link rel="preload" href="styles/chat.css?v=20260922-5" as="style" onload="this.onload=null;this.rel='stylesheet'" />
     <noscript><link href="styles/chat.css?v=20260922-5" rel="stylesheet" /></noscript>
 </head>
@@ -204,7 +204,7 @@
                     <div class="station-location__header">
                         <div>
                             <h3 id="stationLocationTitle">Localização da consulta</h3>
-                            <p class="environment-insight__feedback" id="stationLocationFeedback" role="status">Chuva, UV e mapa solar</p>
+                            <p class="environment-insight__feedback" id="stationLocationFeedback" role="status">Chuva, vento, UV e mapa solar</p>
                         </div>
                         <div class="station-location__actions">
                             <button class="environment-insights__location" id="environmentLocationButton" type="button">Usar localização</button>
@@ -224,6 +224,7 @@
                         <canvas aria-label="Umidade comparativa por ambiente" class="plot" id="plotGlobalHumidity" role="img"></canvas>
                     </div>
                 </div>
+                <div id="stationWind" hidden></div>
                 <div class="chart-card chart-card--wide" id="chart-container-rain" hidden>
                     <span class="chart-label">Chuva · 24h + previsão 12h</span>
                     <canvas aria-label="Precipitação e chance de chuva da localização" class="plot" id="plotRain" role="img"></canvas>
@@ -428,9 +429,9 @@
     </script>
 
     <script defer src="scripts/config.js?v=20261207-1"></script>
-    <script defer src="scripts/runtime-loader.js?v=20261209-3"></script>
+    <script defer src="scripts/runtime-loader.js?v=20261227-1"></script>
     <script defer src="scripts/schemas/contracts.js?v=20260922-3"></script>
-    <script defer src="scripts/data/data-utils.js?v=20261213-2"></script>
+    <script defer src="scripts/data/data-utils.js?v=20261227-1"></script>
     <script defer src="scripts/data/data-quality.js?v=20261023-3"></script>
     <script defer src="scripts/data/analytics.js?v=20261126-2"></script>
     <script defer src="scripts/data/environmental-insights.js?v=20261124-3"></script>
@@ -444,7 +445,7 @@
     <script defer src="scripts/firebase-service.js?v=20261206-1"></script>
     <script defer src="scripts/auth/auth-service.js?v=20260623-1"></script>
     <script defer src="scripts/external/browser-location-service.js?v=20261210-1"></script>
-    <script defer src="scripts/external/external-weather-service.js?v=20261206-1"></script>
+    <script defer src="scripts/external/external-weather-service.js?v=20261227-1"></script>
     <script defer src="scripts/ui/ui.js?v=20261126-1"></script>
     <script defer src="scripts/charts/zoom.js?v=20261209-2"></script>
     <script defer src="scripts/reports/pdf-report.js?v=20261124-3"></script>
@@ -454,8 +455,10 @@
     <script defer src="scripts/views/sala-view.js?v=20261213-2"></script>
     <script defer src="scripts/views/solar-view.js?v=20261213-1"></script>
     <script defer src="scripts/views/solar-map.js?v=20261213-1"></script>
-    <script defer src="scripts/views/estacao-view.js?v=20261213-2"></script>
-    <script defer src="scripts/views/public-weather-view.js?v=20261209-5"></script>
+    <script defer src="scripts/data/vento.js?v=20261227-1"></script>
+    <script defer src="scripts/views/vento-view.js?v=20261227-1"></script>
+    <script defer src="scripts/views/estacao-view.js?v=20261227-1"></script>
+    <script defer src="scripts/views/public-weather-view.js?v=20261227-1"></script>
     <script defer src="scripts/main.js?v=20261209-2"></script>
 </body>
 

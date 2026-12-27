@@ -35,16 +35,16 @@ contexto.fetch = async valor => {
     const serie = valor => time.map(() => valor);
     const horarioChuva = Date.parse("2026-12-07T18:00:00Z") / 1000;
     const dados = {
-        timezone: estado.fuso, current: { time: (instante - (estado.desatualizado ? 7200000 : 0)) / 1000, temperature_2m: 26, relative_humidity_2m: 82, pressure_msl: 1010, precipitation: 0, rain: 0, weather_code: 3 },
+        timezone: estado.fuso, current: { wind_speed_10m: estado.calmaria ? 0 : 18, wind_direction_10m: estado.semDirecao ? null : 45, wind_gusts_10m: 30, time: (instante - (estado.desatualizado ? 7200000 : 0)) / 1000, temperature_2m: 26, relative_humidity_2m: 82, pressure_msl: 1010, precipitation: 0, rain: 0, weather_code: 3 },
         hourly: { time, temperature_2m: serie(26), apparent_temperature: serie(28), dew_point_2m: serie(23), relative_humidity_2m: serie(estado.umidade), pressure_msl: time.map((_, i) => 1010 - i / 100),
             precipitation_probability: time.map(t => estado.probabilidade === null ? null : t === horarioChuva ? estado.probabilidade : 20),
-            precipitation: serie(1.2), rain: serie(1), showers: serie(0.2), weather_code: serie(61), cloud_cover: serie(90), wind_speed_10m: serie(12), wind_gusts_10m: serie(20), uv_index: serie(2) },
-        daily: { time: Array.from({ length: 15 }, (_, i) => Date.parse("2026-12-06T03:00:00Z") / 1000 + i * 86400), precipitation_probability_max: Array(15).fill(90), precipitation_sum: Array(15).fill(8) },
+            precipitation: serie(1.2), rain: serie(1), showers: serie(0.2), weather_code: serie(61), cloud_cover: serie(90), wind_direction_10m: time.map(t => t === horarioChuva ? 270 : 0), wind_speed_10m: serie(12), wind_gusts_10m: serie(20), uv_index: serie(2) },
+        daily: { wind_speed_10m_max: Array(15).fill(24), wind_gusts_10m_max: Array(15).fill(41), time: Array.from({ length: 15 }, (_, i) => Date.parse("2026-12-06T03:00:00Z") / 1000 + i * 86400), precipitation_probability_max: Array(15).fill(90), precipitation_sum: Array(15).fill(8) },
     };
     return { ok: true, json: async () => dados };
 };
 vm.createContext(contexto);
-const modulos = ["scripts/data/data-utils.js", "scripts/external/external-weather-service.js", ...["config", "format", "metrics", "intent", "planner", "solar", "weather", "query"].map(nome => `scripts/assistant/assistant-${nome}.js`)];
+const modulos = ["scripts/data/vento.js", "scripts/data/data-utils.js", "scripts/external/external-weather-service.js", ...["config", "format", "metrics", "intent", "planner", "solar", "weather", "query"].map(nome => `scripts/assistant/assistant-${nome}.js`)];
 for (const arquivo of modulos) vm.runInContext(fs.readFileSync(arquivo, "utf8"), contexto, { filename: arquivo });
 const base = { activeTab: "Tab1", selectedDate: "01-01-2020", latestData: {} };
 const responder = (pergunta, extras = {}) => contexto.ClimateAssistant.query.answerQuestionDetailed(pergunta, { ...base, ...extras });
@@ -108,6 +108,38 @@ const instrucoesAntes = estado.instrucoes.length;
 resposta = await responder("Chuva amanhã às 14h?");
 assert.match(resposta.answer, /não disponibilizou/);
 assert.equal(estado.instrucoes.length, instrucoesAntes);
+estado.falharIa = true;
+resposta = await responder("Quanto está ventando agora?");
+assert.match(resposta.answer, /nordeste .*45°.*18 km.h.*30 km.h/);
+assert.equal(resposta.result.vento.beaufort, 3);
+estado.calmaria = true;
+assert.match((await responder("Está ventando?")).answer, /calmaria .*0 km.h/);
+estado.calmaria = false;
+estado.semDirecao = true;
+assert.match((await responder("Vento agora?")).answer, /18 km.h.*direção indisponível.*30 km.h/);
+estado.semDirecao = false;
+assert.match((await responder("O vento está aumentando?")).answer, /12 km.h para 12 km.h/);
+const restante = await responder("Vento daqui até o fim do dia?");
+assert.equal(restante.result.vento.horarios[0], "2026-12-06 10:00");
+assert.equal(restante.result.vento.horarios.at(-1), "2026-12-06 23:00");
+const ateAgora = await responder("Quando foi a maior rajada hoje até agora?");
+assert.equal(ateAgora.result.vento.horarios.at(-1), "2026-12-06 10:00");
+assert.match(ateAgora.answer, /23h–00h/);
+assert.match((await responder("Vento e chuva agora?")).answer, /18 km.h.*chuva indisponível/);
+resposta = await responder("De onde vai soprar amanhã às 15h?");
+assert.match(resposta.answer, /oeste .*270°/);
+assert.equal(resposta.result.vento.horarios[0], "2026-12-07 15:00");
+assert.match((await responder("E a rajada?", { chatMemory: resposta.result.resolvedIntent })).answer, /14h–15h/);
+resposta = await responder("Qual foi a máxima do vento nas últimas 24 horas?");
+assert.equal(resposta.result.vento.velocidades, 24);
+assert.equal(resposta.result.vento.horarios[0], "2026-12-05 11:00");
+assert.match((await responder("E a mínima?", { chatMemory: resposta.result.resolvedIntent })).answer, /24 horas.*mínima 12 km.h/);
+resposta = await responder("E amanhã?", { chatMemory: resposta.result.resolvedIntent });
+assert.match(resposta.answer, /máxima 24 km.h/);
+assert.match((await responder("E a rajada?", { chatMemory: resposta.result.resolvedIntent })).answer, /rajada máxima 41 km.h/);
+assert.match((await responder("Vento nas últimas 48h?")).answer, /apenas as últimas 24/);
+assert.equal(estado.instrucoes.at(-1).includes("-23.12345"), false);
+estado.falharIa = false;
 estado.probabilidade = 70;
 estado.umidade = null;
 resposta = await responder("Chuva amanhã às 14h?");
