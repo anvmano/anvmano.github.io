@@ -585,6 +585,91 @@ async function testarPublicoResponsivo() {
     }
 }
 
+async function verificarSeletorVento(page, width) {
+    const erros = [];
+    page.on("pageerror", erro => erros.push(erro.message));
+    const hoje = await page.locator("#selectedDate").inputValue();
+    const anterior = dias => new Date(Date.parse(hoje) - dias * 86400000).toISOString().slice(0, 10);
+    const painel = page.locator("#stationWind");
+    await page.evaluate(() => {
+        const fetchOriginal = window.fetch;
+        window.pedidosVento = [];
+        window.fetch = async (recurso, opcoes) => {
+            const url = new URL(recurso, location.href);
+            if (!url.hostname.endsWith("open-meteo.com")) return fetchOriginal(recurso, opcoes);
+            const inicio = url.searchParams.get("start_date");
+            window.pedidosVento.push({ dominio: url.hostname, inicio, fim: url.searchParams.get("end_date"),
+                fuso: url.searchParams.get("timezone"), latitude: url.searchParams.get("latitude") });
+            if (window.atrasarVento) {
+                window.sinalAnterior = opcoes.signal;
+                await new Promise(resolve => { window.liberarVento = resolve; });
+            }
+            if (window.falhaVento) return { ok: false };
+            if (window.vazioVento) return { ok: true, json: async () => ({}) };
+            const zero = Date.parse((inicio || "2026-12-27") + "T03:00:00Z") / 1000;
+            // Pontos dos dias vizinhos têm extremos maiores, para conferir o corte no fuso da cidade.
+            const time = Array.from({ length: 26 }, (_, i) => zero + (i - 1) * 3600);
+            return { ok: true, json: async () => ({
+                timezone: "America/Sao_Paulo",
+                current: { time: zero + 36000, wind_speed_10m: 19, wind_direction_10m: 45, wind_gusts_10m: 30 },
+                hourly: { time, wind_speed_10m: time.map((_, i) => i === 0 || i === 25 ? 99 : i),
+                    wind_gusts_10m: time.map((_, i) => i === 8 ? 42 : i + 3),
+                    wind_direction_10m: time.map((_, i) => 45 + (i % 4) * 15) },
+                daily: { time: [zero], wind_direction_10m_dominant: [45], wind_speed_10m_max: [24], wind_gusts_10m_max: [42] },
+            }) };
+        };
+    });
+    await painel.locator(".wind-panel > summary").press("Enter");
+    await page.locator("#selectedDate").fill(anterior(3));
+    await page.waitForFunction(() => window.instanciasTeste.plotWind?.data.labels.length === 24);
+    const texto = await painel.innerText();
+    assert.match(texto, /Vento médio/);
+    assert.match(texto, /12,5 km\/h/);
+    assert.match(texto, /24 km\/h às 23h/);
+    assert.match(texto, /42 km\/h · 06h–07h/);
+    assert.doesNotMatch(texto, /Vento agora|Previsão|Últimas 24 horas|99 km\/h/);
+    assert.equal(await painel.locator(".wind-rose").count(), 1);
+    assert.equal(await painel.locator(".wind-days").count(), 0);
+    assert.deepEqual(await page.evaluate(() => {
+        const labels = window.instanciasTeste.plotWind.data.labels;
+        window.renderizarTeste();
+        return [labels[0], labels.at(-1), window.pedidosVento, document.documentElement.scrollWidth <= innerWidth];
+    }), ["00h", "23h", [{ dominio: "api.open-meteo.com", inicio: anterior(3), fim: anterior(3), fuso: "America/Sao_Paulo", latitude: "-23" }], true]);
+    if ([390, 1440].includes(width)) {
+        await painel.screenshot({ style: ".app-header, .tab-toolbar { visibility: hidden !important; }", path: `ui-ux-evidence/vento/historico-${width}.png` });
+        await painel.locator(".chart-zoom-button").click();
+        await page.locator(".plot-zoom-overlay").waitFor();
+        await page.keyboard.press("Escape");
+        await painel.locator(".chart-zoom-button:focus").waitFor();
+    }
+    if (width === 390) {
+        await page.evaluate(() => { window.atrasarVento = true; });
+        await page.locator("#selectedDate").fill(anterior(5));
+        await painel.getByText(/Consultando o histórico/).waitFor();
+        await page.evaluate(() => { window.atrasarVento = false; });
+        await page.locator("#selectedDate").fill(anterior(120));
+        await painel.getByText(/Vento médio/).first().waitFor();
+        assert.equal(await page.evaluate(() => window.pedidosVento.at(-1).dominio), "archive-api.open-meteo.com");
+        assert.equal(await page.evaluate(() => { window.liberarVento(); return window.sinalAnterior.aborted; }), true);
+        assert.ok((await painel.innerText()).includes(anterior(120).split("-").reverse().join("/")));
+        await page.evaluate(() => { window.falhaVento = true; });
+        await page.locator("#selectedDate").fill(anterior(6));
+        await painel.getByText(/Não foi possível carregar/).waitFor();
+        assert.equal(await painel.locator("canvas").count(), 0);
+        await page.evaluate(() => { window.falhaVento = false; window.vazioVento = true; });
+        await page.locator("#selectedDate").fill(anterior(7));
+        await painel.getByText(/Sem dados de vento/).waitFor();
+        await page.evaluate(() => { window.vazioVento = false; });
+    }
+    await page.locator("#btnToday").click();
+    await painel.getByText(/Vento agora/).first().waitFor();
+    assert.match(await painel.innerText(), /19 km\/h/);
+    assert.equal(await painel.locator(".wind-days").count(), 1);
+    assert.equal(await page.evaluate(() => window.pedidosVento.at(-1).inicio), null);
+    assert.equal(await page.evaluate(() => window.EstacaoView.obterDadosExternosAtuais().climaAtual.velocidadeVento), 18);
+    assert.deepEqual(erros, []);
+}
+
 async function testarLayoutEstacao() {
     const raiz = process.cwd();
     const servidor = http.createServer((req, res) => {
@@ -611,8 +696,12 @@ async function testarLayoutEstacao() {
                 document.getElementById("privateApp").hidden = false;
                 document.querySelectorAll(".tabcontent").forEach(el => { el.style.display = el.id === "Tab0" ? "block" : "none"; });
                 window.instanciasTeste = {};
+                let dia = window.ClimateData.dataAtual();
+                window.ClimateUI.setupDateControls({
+                    getSelectedDate: () => dia, setSelectedDate: valor => { dia = valor; },
+                    getTodayDate: window.ClimateData.dataAtual, onDateChange: () => window.renderizarTeste(),
+                });
                 window.renderizarTeste = (umidade = 45, vazio = false) => {
-                    const dia = window.ClimateData.dataAtual();
                     const registros = {};
                     for (let hora = 0; hora < 24; hora++) registros[`${String(hora).padStart(2, "0")}-00`] = { a: { temperatura: 24 + Math.sin(hora), Temperatura: 24 + Math.sin(hora), temperaturaDS18B20: 25, Umidade: umidade, umidade, CO: 0.1 } };
                     const dados = vazio ? {} : { [dia]: registros };
@@ -770,6 +859,7 @@ async function testarLayoutEstacao() {
             });
             await page.locator("#environmentLocationButton").click();
             await verificarVento(page, "#stationWind", width);
+            await verificarSeletorVento(page, width);
             if (width === 390) {
                 await page.evaluate(() => {
                     const obter = window.ExternalWeatherService.buscarPorCoordenadas;
@@ -787,12 +877,21 @@ async function testarLayoutEstacao() {
                 assert.equal(await page.locator("#stationWind canvas, #stationWind .wind-dial g").count(), 0);
                 assert.equal(await page.evaluate(() => Boolean(window.instanciasTeste.plotWind)), false);
             }
+            if (width === 390) {
+                await page.evaluate(() => { window.atrasarVento = true; });
+                await page.locator("#selectedDate").fill("2025-02-01");
+                await page.locator("#stationWind").getByText(/Consultando o histórico/).waitFor();
+            }
             await page.evaluate(() => window.EstacaoView.encerrarSessao());
+            if (width === 390) {
+                assert.equal(await page.evaluate(() => { window.liberarVento(); return window.sinalAnterior.aborted; }), true);
+            }
+            assert.equal(await page.locator("#stationWind").isVisible(), false);
             assert.equal(await page.locator("#stationWind canvas").count(), 0);
             await page.close();
         }
         fs.writeFileSync(path.join(pasta, "medidas.json"), JSON.stringify(medidas, null, 2));
-        console.log("Estacao: ordem, alertas, ausencia de dados, teclado e localizacao aprovados em 5 larguras.");
+        console.log("Estação, localização e seletor de vento aprovados em 6 larguras, incluindo histórico e retorno a Hoje.");
     } finally {
         await browser.close();
         await new Promise(resolve => servidor.close(resolve));

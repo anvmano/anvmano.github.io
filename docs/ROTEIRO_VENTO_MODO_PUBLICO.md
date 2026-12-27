@@ -11,7 +11,7 @@ O escopo inclui o painel público, a aba Estação no modo privado e as resposta
 O componente compartilhado em `scripts/views/vento-view.js` usa os cálculos de `scripts/data/vento.js` e a janela horária de `scripts/data/data-utils.js`. O gráfico é criado na primeira expansão. O cabeçalho mostra a hora local da consulta e a estimativa da Open-Meteo a 10 m. Os limites inclusivos em km/h seguem a [tabela Beaufort do governo canadense](https://www.canada.ca/en/environment-climate-change/services/general-marine-weather-information/understanding-forecasts/beaufort-wind-scale-table.html), com a última classe aberta a partir de 118 km/h.
 
 - [x] Exibir o mesmo card expansível em `#publicWind` e `#stationWind`, incluindo a previsão de vento de 15 dias.
-- [x] Na Estação, usar a localização autorizada ou as coordenadas informadas na consulta de clima externo. A data selecionada para os sensores internos não altera o vento.
+- [x] Na Estação, usar a localização autorizada ou as coordenadas informadas na consulta de clima externo. A data selecionada também controla o vento na aba Estação.
 - [x] Conservar a expansão durante atualizações internas, descartar a série anterior ao mudar de ponto e limpar o card no encerramento da sessão.
 - [x] Manter a assistente no modo privado. Usar uma consulta atualizada a cada pergunta sobre o tempo.
 
@@ -82,13 +82,19 @@ O componente compartilhado em `scripts/views/vento-view.js` usa os cálculos de 
 | De onde vai soprar amanhã às 15h? | A previsão para amanhã às 15h é de vento de oeste (270°). |
 | Qual será o vento máximo amanhã? E a rajada? | Amanhã, a velocidade máxima prevista é de 24 km/h, com rajadas de até 41 km/h. |
 
+### Calendário da Estação
+
+Com o local já definido, selecionar uma data passada consulta o dia civil de 00h a 23h no fuso do ponto. O card exibe média, mínima, máxima, maior rajada, cobertura por variável e rosa dos ventos. A bússola usa a direção diária informada pelo serviço. A rosa considera a frequência dos setores nas amostras horárias com vento. Se a máxima diária diferir do pico horário, o card omite o horário desse extremo.
+
+O botão **Hoje** volta a consultar o vento atual e restaura as previsões horária e diária. Trocar de dia mantém a expansão do card e cancela consultas de vento pendentes. Atualizações dos sensores não repetem a chamada. Chuva, UV e a consulta principal de clima externo mantêm seus próprios períodos.
+
 ### Histórico de vento por data
 
 A assistente interpreta “ontem”, “anteontem”, “há três dias”, datas como 03/12/2026 e a data selecionada na Estação. Uma continuação como “E a rajada às 15h?” conserva a data da conversa. Os horários seguem o fuso da localização consultada.
 
 Para um dia passado, a assistente consulta as estimativas de vento a 10 m da [Open-Meteo](https://open-meteo.com/en/docs) com início e fim explícitos. Para datas anteriores aos 92 dias recentes, usa a [API de reanálise histórica](https://open-meteo.com/en/docs/historical-weather-api) conforme a disponibilidade dos dados a partir de 1940. A reanálise não fornece a probabilidade de chuva prevista na época.
 
-Intervalos móveis como “últimas 48 horas” abrangem até 92 dias e excluem os horários futuros. A janela dos gráficos dos painéis permanece em 24 horas anteriores e 12 seguintes. As respostas históricas são estimativas externas e preservam lacunas na série.
+Intervalos móveis como “últimas 48 horas” abrangem até 92 dias e excluem os horários futuros. O painel público e a opção **Hoje** da Estação mostram as 24 horas anteriores e as próximas 12. As respostas históricas são estimativas externas e preservam lacunas na série.
 
 ## Validação antes de publicar
 

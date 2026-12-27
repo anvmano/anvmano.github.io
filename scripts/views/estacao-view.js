@@ -5,7 +5,7 @@
     const canvasTemperatura = document.getElementById(ids.charts.globalTemperature).getContext("2d");
     const canvasUmidade = document.getElementById(ids.charts.globalHumidity).getContext("2d");
     const canvasChuva = document.getElementById(ids.charts.rain);
-    let dadosVentoExibidos = null;
+    let consultaVento = null;
     let dadosExternosAtuais = null;
     let estadoConsultaExterna = "ocioso";
     let mensagemConsultaExterna = "";
@@ -15,12 +15,13 @@
     let sessaoAtiva = true;
     let pontoConsultaClima = null;
     let fusoMapaSolar;
-    let dataMapaSolar;
+    let dataEstacaoIso;
     let calculoSolarLocal;
 
     function renderizar({ latestData: dadosMaisRecentes, selectedDate: dataSelecionada, chartInstances: instanciasGraficos, defaults: padroes, colors: cores, ui: interfaceUsuario, ensureChart: garantirGrafico }) {
         dependenciasGraficos = { instanciasGraficos, padroes, cores, interfaceUsuario, garantirGrafico };
         ultimosDadosInternos = dadosMaisRecentes;
+        dataEstacaoIso = dataSelecionada.split("-").reverse().join("-");
         renderizarResumoGlobal(dadosMaisRecentes, dataSelecionada);
         renderizarInsightsAmbientais(dadosMaisRecentes);
         renderizarClimaExterno();
@@ -61,7 +62,6 @@
             selectedDate: dataSelecionada,
             mensagemVazia: `Sem dados comparativos de umidade em ${dataSelecionada.replace(/-/g, "/")}.`,
         });
-        dataMapaSolar = dataSelecionada.split("-").reverse().join("-");
         atualizarMapaSolar();
         if (dadosMaisRecentes.solar) {
             window.SolarView.render({
@@ -83,18 +83,18 @@
     function atualizarMapaSolar() {
         if (pontoConsultaClima) {
             const { latitude, longitude } = pontoConsultaClima;
-            const chave = JSON.stringify([latitude, longitude, dataMapaSolar, fusoMapaSolar]);
+            const chave = JSON.stringify([latitude, longitude, dataEstacaoIso, fusoMapaSolar]);
             if (calculoSolarLocal?.chave !== chave) {
                 calculoSolarLocal = {
                     chave,
-                    ciclo: window.ClimateSolar.calcularCicloLocal(pontoConsultaClima, dataMapaSolar, fusoMapaSolar)
+                    ciclo: window.ClimateSolar.calcularCicloLocal(pontoConsultaClima, dataEstacaoIso, fusoMapaSolar)
                 };
             }
         } else {
             calculoSolarLocal = null;
         }
         window.SolarMap?.atualizar(
-            document.getElementById("stationSolarMap"), pontoConsultaClima, fusoMapaSolar, calculoSolarLocal?.ciclo, dataMapaSolar
+            document.getElementById("stationSolarMap"), pontoConsultaClima, fusoMapaSolar, calculoSolarLocal?.ciclo, dataEstacaoIso
         );
     }
 
@@ -194,7 +194,7 @@
             };
             dadosExternosAtuais = null;
             fusoMapaSolar = undefined;
-            dataMapaSolar ??= window.ClimateData.dataAtual().split("-").reverse().join("-");
+            dataEstacaoIso ??= window.ClimateData.dataAtual().split("-").reverse().join("-");
             calculoSolarLocal = null;
             atualizarMapaSolar();
             renderizarInsightsAmbientais(ultimosDadosInternos || {});
@@ -253,15 +253,76 @@
         const dependencias = dependenciasGraficos;
         if (!dependencias) return;
 
-        if (dadosVentoExibidos !== dadosExternosAtuais && window.VentoView) {
-            const janela = dadosExternosAtuais && window.ClimateData.montarJanelaObservadaEPrevista(
-                dadosExternosAtuais.seriesHorarias, dadosExternosAtuais.atualizadoEm
-            );
-            window.VentoView.renderizar(document.getElementById("stationWind"), dadosExternosAtuais,
-                dependencias.instanciasGraficos, "estacao", janela);
-            dadosVentoExibidos = dadosExternosAtuais;
-        }
+        void atualizarVento(dependencias.instanciasGraficos);
         renderizarGraficoChuvaExterna(dependencias);
+    }
+
+    async function atualizarVento(graficos) {
+        const raiz = document.getElementById("stationWind");
+        if (!raiz || !window.VentoView) return;
+        const dados = dadosExternosAtuais;
+        const data = dataEstacaoIso;
+        const anterior = consultaVento;
+        if (!dados && !anterior) return;
+        const hoje = window.ClimateData.dataAtual().split("-").reverse().join("-");
+        // Atualizações dos sensores não devem reiniciar uma consulta ou fechar o card.
+        if (anterior && anterior.dados === dados && anterior.data === data && anterior.hoje === hoje) return;
+        anterior?.controle.abort();
+        const aberto = raiz.querySelector(".wind-panel")?.open ?? anterior?.aberto ?? false;
+        const controle = new AbortController();
+        consultaVento = dados ? { dados, data, hoje, controle, aberto } : null;
+        window.VentoView.renderizar(raiz, null, graficos, "estacao");
+        if (!dados || !pontoConsultaClima || !sessaoAtiva) return;
+
+        const { latitude, longitude } = pontoConsultaClima;
+        const { fusoHorario } = dados;
+        const ponto = { latitude, longitude, signal: controle.signal };
+        const rotulo = data.split("-").reverse().join("/");
+        const avisar = mensagem => {
+            raiz.hidden = false;
+            const estado = document.createElement("p");
+            estado.className = "state-message";
+            estado.setAttribute("role", "status");
+            estado.textContent = `Vento · ${rotulo} · ${mensagem}`;
+            raiz.replaceChildren(estado);
+        };
+
+        if (data > hoje) return avisar("Para consultar a previsão, selecione Hoje.");
+        if (data < "1940-01-01") return avisar("O histórico começa em 1940.");
+        try {
+            if (data < hoje) {
+                avisar("Consultando o histórico…");
+                const historico = await window.ExternalWeatherService.buscarHistoricoVento({
+                    ...ponto, fusoHorario, inicio: data, fim: data,
+                });
+                if (controle.signal.aborted) return;
+                const formato = new Intl.DateTimeFormat("sv-SE", { timeZone: fusoHorario });
+                const horas = window.ClimateVento.unicos(historico.horas).filter(item =>
+                    formato.format(new Date(item.horario)) === data
+                );
+                if (!horas.some(item => Number.isFinite(item.velocidadeVento) || Number.isFinite(item.rajadaVento))
+                    && !Number.isFinite(historico.dia?.velocidadeVentoMaxima) && !Number.isFinite(historico.dia?.rajadaVentoMaxima)) {
+                    return avisar("Sem dados de vento para este dia.");
+                }
+                window.VentoView.renderizar(raiz, { dataHistorica: data, fusoHorario, horas, dia: historico.dia },
+                    graficos, "estacao", null, aberto);
+                return;
+            }
+
+            // A primeira consulta da localização já inclui o vento atual.
+            let atuais = dados;
+            if (anterior?.dados === dados) {
+                avisar("Atualizando o vento…");
+                atuais = await window.ExternalWeatherService.buscarVentoAtual(ponto);
+                if (controle.signal.aborted) return;
+            }
+            const janela = window.ClimateData.montarJanelaObservadaEPrevista(atuais.seriesHorarias, atuais.atualizadoEm);
+            window.VentoView.renderizar(raiz, atuais, graficos, "estacao", janela, aberto);
+        } catch (erro) {
+            if (controle.signal.aborted) return;
+            window.ClimateDiagnostics?.depurar("Falha ao consultar vento na Estação.", { codigo: erro?.code });
+            avisar("Não foi possível carregar os dados. Use Atualizar clima externo para tentar novamente.");
+        }
     }
 
     function renderizarGraficoChuvaExterna(dependencias) {
@@ -784,7 +845,7 @@
             dadosExternosAtuais = null;
             pontoConsultaClima = null;
             fusoMapaSolar = undefined;
-            dataMapaSolar = undefined;
+            dataEstacaoIso = undefined;
             atualizarMapaSolar();
             window.SolarView?.limparFaixa?.();
             limparEntradaCoordenadas?.();

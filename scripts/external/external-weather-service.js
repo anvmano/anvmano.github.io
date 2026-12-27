@@ -166,7 +166,7 @@
         return dados.results || [];
     }
 
-    async function buscarClima(latitude, longitude, horasPrevisao) {
+    async function buscarClima(latitude, longitude, horasPrevisao, signal) {
         const url = new URL(configuracao().openMeteoForecastUrl);
         url.searchParams.set("latitude", latitude);
         url.searchParams.set("longitude", longitude);
@@ -179,12 +179,21 @@
         url.searchParams.set("hourly", "temperature_2m,relative_humidity_2m,apparent_temperature,dew_point_2m,pressure_msl,precipitation_probability,precipitation,rain,showers,weather_code,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,uv_index");
         url.searchParams.set("daily", "temperature_2m_max,temperature_2m_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_probability_max,precipitation_sum,weather_code,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant");
 
-        const resposta = await fetch(url);
+        const resposta = await fetch(url, { signal });
         if (!resposta.ok) throw new Error("Não foi possível consultar o clima externo.");
         return resposta.json();
     }
 
-    async function buscarHistoricoVento({ latitude, longitude, fusoHorario, inicio, fim, arquivo, chuva }) {
+    async function buscarVentoAtual({ latitude, longitude, signal }) {
+        const clima = await buscarClima(latitude, longitude, 13, signal);
+        return normalizarRespostaPublica({ clima });
+    }
+
+    async function buscarHistoricoVento({ latitude, longitude, fusoHorario, inicio, fim, arquivo, chuva, signal }) {
+        if (arquivo === undefined) {
+            const hoje = formatarDataLocal(new Date(), fusoHorario);
+            arquivo = Date.parse(hoje) - Date.parse(inicio) > 92 * 86400000;
+        }
         const url = new URL(arquivo ? configuracao().openMeteoArchiveUrl : configuracao().openMeteoForecastUrl);
         const campos = ["wind_speed_10m", "wind_gusts_10m", "wind_direction_10m"];
         // A reanálise não contém a probabilidade de chuva prevista na época.
@@ -195,7 +204,7 @@
             daily: "wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant",
         };
         for (const [campo, valor] of Object.entries(parametros)) url.searchParams.set(campo, valor);
-        const resposta = await fetch(url);
+        const resposta = await fetch(url, { signal });
         if (!resposta.ok) throw new Error("Não foi possível consultar o histórico de vento.");
         const clima = normalizarTemposApi(await resposta.json());
         return {
@@ -468,6 +477,7 @@
         pesquisarCidades,
         buscarPorCidade,
         buscarPorCoordenadas,
+        buscarVentoAtual,
         buscarHistoricoVento,
     };
 })();
