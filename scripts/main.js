@@ -72,7 +72,6 @@ const IDS = AppConfig.ids;
 
 let dataSelecionada = ClimateData.dataAtual();
 let temporizadorIndicadorAstronomico = null;
-let ultimoEstadoAstronomico = null;
 let carregamentoChart = null;
 let dashboardInternoInicializado = false;
 let modoPublicoAtivo = false;
@@ -393,7 +392,6 @@ function atualizarIndicadorAstronomico() {
     if (!indicador) return;
 
     const estado = obterEstadoAstronomico();
-    ultimoEstadoAstronomico = estado;
     const elementoRotulo = indicador.querySelector(".astro-indicator__label");
 
     indicador.classList.remove("astro-indicator--day", "astro-indicator--twilight", "astro-indicator--night", "astro-indicator--unknown");
@@ -409,35 +407,7 @@ function atualizarIndicadorAstronomico() {
 }
 
 function configurarIndicadorAstronomico() {
-    const indicador = document.getElementById("astroIndicator");
-    const janelaDetalhes = document.getElementById("astroPopover");
-
-    if (indicador && janelaDetalhes) {
-        indicador.setAttribute("role", "button");
-        indicador.setAttribute("tabindex", "0");
-        indicador.setAttribute("aria-controls", "astroPopover");
-        indicador.setAttribute("aria-expanded", "false");
-        indicador.addEventListener("click", evento => {
-            evento.stopPropagation();
-            alternarDetalhesAstronomicos();
-        });
-        indicador.addEventListener("keydown", evento => {
-            if (evento.key !== "Enter" && evento.key !== " ") return;
-            evento.preventDefault();
-            alternarDetalhesAstronomicos();
-        });
-        document.addEventListener("click", evento => {
-            if (janelaDetalhes.hidden) return;
-            if (janelaDetalhes.contains(evento.target) || indicador.contains(evento.target)) return;
-            fecharDetalhesAstronomicos();
-        });
-        document.addEventListener("keydown", evento => {
-            if (evento.key === "Escape") fecharDetalhesAstronomicos();
-        });
-        window.addEventListener("header-popover-open", evento => {
-            if (evento.detail?.source !== "astro") fecharDetalhesAstronomicos();
-        });
-    }
+    document.getElementById("astroIndicator")?.addEventListener("click", atualizarIndicadorAstronomico);
 
     atualizarIndicadorAstronomico();
     if (temporizadorIndicadorAstronomico) clearInterval(temporizadorIndicadorAstronomico);
@@ -449,30 +419,6 @@ function configurarIndicadorAstronomico() {
             ClimateAqi.update(dadosMaisRecentes.livingRoom);
         }
     }, 60000);
-}
-
-function alternarDetalhesAstronomicos() {
-    const indicador = document.getElementById("astroIndicator");
-    const janelaDetalhes = document.getElementById("astroPopover");
-    if (!indicador || !janelaDetalhes) return;
-
-    if (janelaDetalhes.hidden) {
-        window.dispatchEvent(new CustomEvent("header-popover-open", { detail: { source: "astro" } }));
-        atualizarDetalhesAstronomicos(ultimoEstadoAstronomico || obterEstadoAstronomico());
-        janelaDetalhes.hidden = false;
-        indicador.setAttribute("aria-expanded", "true");
-    } else {
-        fecharDetalhesAstronomicos();
-    }
-}
-
-function fecharDetalhesAstronomicos() {
-    const indicador = document.getElementById("astroIndicator");
-    const janelaDetalhes = document.getElementById("astroPopover");
-    if (!indicador || !janelaDetalhes) return;
-
-    janelaDetalhes.hidden = true;
-    indicador.setAttribute("aria-expanded", "false");
 }
 
 function atualizarDetalhesAstronomicos(estado) {
@@ -634,7 +580,7 @@ function pararFirebaseInterno() {
     ClimateChat.encerrarSessao?.();
     ClimatePdfReport.encerrarSessao?.();
     EstacaoView.encerrarSessao?.();
-    fecharDetalhesAstronomicos();
+    ClimateUI.closeHeaderChip();
     geracaoFirebase++;
     falhasFirebase.clear();
     atualizarAvisoConexao("", false);

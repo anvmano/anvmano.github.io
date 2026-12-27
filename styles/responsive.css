@@ -1,177 +1,24 @@
+@media (max-width: 900px) {
+    .header-time { display: none; }
+    .header-inner { padding: 0 .75rem; }
+}
+@media (max-width: 750px) {
+    .header-brand { display: none; }
+    .header-status { width: 100%; gap: 5px; }
+    .header-status > button[aria-controls] { flex: 1 1 0; min-width: 0; }
+    .auth-logout-button { flex: none; min-width: 44px; padding: 0 8px; font-size: .76rem; }
+}
+@media (max-width: 380px) {
+    .header-inner { padding: 0 .5rem; }
+    .header-status { gap: 4px; }
+    .header-status > button[aria-controls] { font-size: .72rem; }
+}
+
 /* =====================================================================
    Responsive
    ===================================================================== */
 @media (max-width: 640px) {
     .app-body { padding: 0 0.85rem calc(5rem + env(safe-area-inset-bottom)); }
-
-    .header-inner {
-        padding: 0 1rem;
-        gap: 0;
-        justify-content: stretch;
-    }
-
-    .header-brand {
-        display: none;
-    }
-
-    .header-status {
-        --header-status-chip-width: auto;
-        --header-status-chip-height: 56px;
-        width: 100%;
-        flex: 1 1 auto;
-        justify-content: space-between;
-        gap: 5px;
-    }
-
-    .aqi-indicator {
-        flex: 1 1 0;
-        min-width: 0;
-        max-width: none;
-        padding: 0 7px;
-        gap: 4px;
-    }
-
-    .aqi-indicator__value {
-        position: absolute;
-        z-index: 2;
-        top: 4px;
-        right: 6px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        min-width: 29px;
-        min-height: 20px;
-        padding: 0 4px;
-        border: 1px solid color-mix(in srgb, var(--aqi-color), transparent 48%);
-        border-radius: 999px;
-        background: rgba(8, 15, 30, 0.88);
-        color: #f8fafc;
-        box-shadow: 0 2px 8px rgba(2, 6, 23, 0.38);
-        font-size: 0.87rem;
-        font-weight: 850;
-        font-variant-numeric: tabular-nums;
-        line-height: 1;
-    }
-
-    .aqi-indicator__prefix {
-        position: absolute;
-        z-index: 2;
-        top: 7px;
-        left: 7px;
-        display: block;
-        color: #e2e8f0;
-        font-size: 0.67rem;
-        font-weight: 850;
-        line-height: 1;
-    }
-
-    .aqi-indicator__status {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip: rect(0 0 0 0);
-        white-space: nowrap;
-    }
-
-    .aqi-popover {
-        right: 0;
-    }
-
-    .season-indicator {
-        flex: 1 1 0;
-        min-width: 0;
-        max-width: none;
-        padding: 0 7px;
-        gap: 4px;
-    }
-
-    .season-indicator__scene {
-        width: 30px;
-        height: 22px;
-    }
-
-    .season-indicator__value {
-        display: none;
-    }
-
-    .season-header-popover {
-        right: 0;
-    }
-
-    .astro-popover {
-        right: 0;
-    }
-
-    .moon-indicator {
-        flex: 1 1 0;
-        min-width: 0;
-        max-width: none;
-        padding: 0 7px;
-        gap: 4px;
-    }
-
-    .moon-indicator__scene {
-        width: 26px;
-        height: 26px;
-    }
-
-    .moon-indicator__value {
-        display: none;
-    }
-
-    .moon-popover {
-        right: 0;
-    }
-
-    .astro-indicator {
-        flex: 1 1 0;
-        min-width: 0;
-        width: auto;
-        height: var(--header-status-chip-height);
-    }
-
-    .astro-indicator__track {
-        left: 10px;
-        right: 10px;
-        bottom: 14px;
-        height: 28px;
-    }
-
-    .astro-indicator__orb {
-        width: 13px;
-        height: 13px;
-        bottom: calc(var(--astro-y) + 10px);
-    }
-
-    .season-indicator::after,
-    .astro-indicator::after,
-    .moon-indicator::after {
-        position: absolute;
-        right: 0;
-        bottom: 1px;
-        left: 0;
-        color: var(--text-primary);
-        font-size: 0.72rem;
-        font-weight: 700;
-        line-height: 1.1;
-        text-align: center;
-    }
-
-    .season-indicator::after { content: "Estação"; }
-    .astro-indicator::after { content: "Sol"; }
-    .moon-indicator::after { content: "Lua"; }
-
-    .header-time {
-        display: none;
-    }
-
-    .auth-logout-button {
-        flex: 0 0 auto;
-        min-width: 46px;
-        padding: 0 9px;
-        font-size: 0.76rem;
-    }
 
     .tab-toolbar {
         align-items: stretch;

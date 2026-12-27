@@ -10,7 +10,8 @@ O escopo inclui o painel público, a aba Estação no modo privado e as resposta
 
 O componente compartilhado em `scripts/views/vento-view.js` usa os cálculos de `scripts/data/vento.js` e a janela horária de `scripts/data/data-utils.js`. O gráfico é criado na primeira expansão. A seção **Detalhes** mostra a hora local da consulta e a fonte da estimativa a 10 m. Os limites inclusivos em km/h seguem a [tabela Beaufort do governo canadense](https://www.canada.ca/en/environment-climate-change/services/general-marine-weather-information/understanding-forecasts/beaufort-wind-scale-table.html), com a última classe aberta a partir de 118 km/h.
 
-- [x] Exibir o mesmo card expansível em `#publicWind` e `#stationWind`, incluindo a previsão de vento de 15 dias.
+- [x] Exibir o mesmo card expansível em `#publicWind` e `#stationWind`. O chip de vento acompanha o card e mostra a velocidade arredondada. No histórico, o chip indica que o valor é uma média. Ao tocar, exibe o período, a velocidade, a intensidade, a direção e as rajadas sem nova consulta.
+- [x] No cabeçalho, manter Estação, AQI, Vento, Sol e Lua do mesmo tamanho. Abrir um de cada vez sobre os vizinhos e fechar com toque fora, botão de fechar ou Escape.
 - [x] Na Estação, usar a localização autorizada ou as coordenadas informadas na consulta de clima externo. A data selecionada também controla o vento na aba Estação.
 - [x] Conservar a expansão durante atualizações internas, descartar a série anterior ao mudar de ponto e limpar o card no encerramento da sessão.
 - [x] Manter a assistente no modo privado. Usar uma consulta atualizada a cada pergunta sobre o tempo.
@@ -32,17 +33,16 @@ Os rótulos do resumo agrupam as forças Beaufort para facilitar a leitura. A fo
 - [x] Estender `montarJanelaObservadaEPrevista` para copiar os três campos de vento. Reutilizar a janela dos gráficos públicos e o fuso da cidade. Manter os 13 horários solicitados para cobrir a hora de referência e as 12 seguintes.
 - [x] Para as estatísticas, selecionar horários únicos no intervalo aberto no início e fechado no fim, de 24 horas antes até `atualizadoEm`. Excluir previsões futuras e evitar duplicar a hora atual com o bloco `current`.
 - [x] Calcular mínima, média aritmética e máxima das velocidades horárias, além da maior rajada. Mostrar o primeiro horário em caso de empate. A rajada horária é o máximo da hora anterior. Exibir a faixa correspondente, por exemplo, “14h–15h”.
-- [x] Ignorar lacunas por variável. Informar cobertura parcial, por exemplo, “20 de 24 horários”. Sem valores válidos, exibir “Indisponível”. Formatar números somente na apresentação.
+- [x] Ignorar lacunas por variável. Sem valores válidos, exibir “Indisponível”. Formatar números somente na apresentação.
 - [x] Para a tendência, comparar a última velocidade horária com a de três horas antes. Mostrar a diferença em km/h. Como regra inicial de interface, considerar estável uma variação absoluta inferior a 1 km/h. Omitir a tendência se faltar um dos horários.
 - [x] Criar gráfico com duas séries em km/h, velocidade e rajadas. Distinguir previsão por traço e legenda. Mostrar horário local, direção e valores no detalhe de cada ponto. Manter as lacunas visíveis.
 - [x] Integrar com `graficos`, `ClimateChartSync`, `ClimateZoom.registrarCards` e `obterOpcoesZoomPublico`. Reutilizar ou destruir instâncias ao trocar de local. Remover dados antigos ao limpar a consulta.
 
 **Aceite** — Para velocidades passadas de 4, 8 e 12 km/h, a mínima é 4, a média é 8 e a máxima é 12. Uma previsão de 40 km/h aparece apenas no trecho futuro. O gráfico e os horários se atualizam ao mudar de cidade.
 
-## Entrega 3 — Rosa dos ventos e previsão de 15 dias
+## Entrega 3 — Direção predominante e previsão
 
-- [x] Na visualização expandida, agrupar as direções das últimas 24 horas nos mesmos 16 setores da bússola. Calcular o percentual sobre as amostras válidas com vento. Exibir calmarias separadamente e informar o total considerado.
-- [x] Usar o setor mais frequente como direção predominante das últimas 24 horas. Em empate, exibir os setores empatados. Se todas as amostras forem de calmaria, dispensar a rosa. Oferecer resumo textual acessível.
+- [x] Manter no card expandido a bússola, as estatísticas, a origem predominante e o gráfico com zoom. Mostrar a origem mais frequente ou “Variável” quando houver empate. Omitir a rosa dos ventos, os percentuais, as contagens de horários e a lista de 15 dias. O mapa de previsão do painel público mantém o detalhe do vento por dia.
 - [x] Em `buscarClima`, ampliar `daily` e mapear os dados em `montarPrevisaoQuinzeDias` conforme a tabela. Exibir no detalhe de cada dia, sem aumentar a largura da previsão no celular.
 
 | Campo da Open-Meteo | Propriedade sugerida | Rótulo |
@@ -86,7 +86,7 @@ Os rótulos do resumo agrupam as forças Beaufort para facilitar a leitura. A fo
 
 ### Calendário da Estação
 
-Com o local já definido, selecionar uma data passada consulta o dia civil de 00h a 23h no fuso do ponto. O card exibe média, mínima, máxima, maior rajada, cobertura por variável e rosa dos ventos. A bússola usa a direção diária informada pelo serviço. A rosa considera a frequência dos setores nas amostras horárias com vento. Se a máxima diária diferir do pico horário, o card omite o horário desse extremo.
+Com o local já definido, selecionar uma data passada consulta o dia civil de 00h a 23h no fuso do ponto. O card exibe média, mínima, máxima, maior rajada e gráfico horário. A bússola usa a direção diária informada pelo serviço. Se a máxima diária diferir do pico horário, o card omite o horário desse extremo.
 
 O botão **Hoje** volta a consultar o vento atual e restaura as previsões horária e diária. Trocar de dia mantém a expansão do card e cancela consultas de vento pendentes. Atualizações dos sensores não repetem a chamada. Chuva, UV e a consulta principal de clima externo mantêm seus próprios períodos.
 

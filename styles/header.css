@@ -72,7 +72,7 @@
 
 .header-status {
     --header-status-chip-width: 86px;
-    --header-status-chip-height: 36px;
+    --header-status-chip-height: 56px;
     position: relative;
     display: flex;
     align-items: center;
@@ -131,6 +131,7 @@
     overflow: hidden;
 }
 
+.wind-indicator:hover,
 .aqi-indicator:hover,
 .season-indicator:hover,
 .astro-indicator:hover,
@@ -145,9 +146,9 @@
     content: "";
     position: absolute;
     left: 50%;
-    bottom: 7px;
-    width: 38px;
-    height: 19px;
+    bottom: 19px;
+    width: 30px;
+    height: 15px;
     border: 2px solid color-mix(in srgb, var(--aqi-color), transparent 18%);
     border-bottom: 0;
     border-radius: 38px 38px 0 0;
@@ -167,9 +168,9 @@
     content: "";
     position: absolute;
     left: 50%;
-    bottom: 8px;
-    width: 3px;
-    height: 15px;
+    bottom: 20px;
+    width: 2px;
+    height: 12px;
     border-radius: 999px;
     background: #f8fafc;
     box-shadow:
@@ -180,11 +181,16 @@
 }
 
 .aqi-indicator__prefix {
-    display: none;
+    position: absolute;
+    top: 2px;
+    font-size: .69rem;
+    font-weight: 700;
+    color: var(--text-secondary);
 }
-
 .aqi-indicator__value {
-    display: none;
+    position: absolute;
+    bottom: 2px;
+    font-size: .88rem;
 }
 
 .aqi-indicator__status {
@@ -225,23 +231,6 @@
     --aqi-color: #b91c1c;
     --aqi-bg: rgba(185, 28, 28, 0.13);
     --aqi-angle: 58deg;
-}
-
-.aqi-popover {
-    position: absolute;
-    top: calc(100% + 10px);
-    right: calc((var(--header-status-chip-width) * 2) + 20px);
-    z-index: 120;
-    width: min(360px, calc(100vw - 32px));
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: rgba(15, 23, 42, 0.98);
-    box-shadow: var(--shadow-popover);
-}
-
-.aqi-popover[hidden] {
-    display: none;
 }
 
 .aqi-popover__header,
@@ -428,10 +417,6 @@
     animation: seasonOrb 3.2s ease-in-out infinite;
 }
 
-.season-indicator__value {
-    display: none;
-}
-
 .season-indicator--verao {
     --season-color: #facc15;
     --season-bg: rgba(250, 204, 21, 0.10);
@@ -455,23 +440,6 @@
 .season-indicator--unknown {
     --season-color: #94a3b8;
     --season-bg: rgba(148, 163, 184, 0.10);
-}
-
-.season-header-popover {
-    position: absolute;
-    top: calc(100% + 10px);
-    right: calc((var(--header-status-chip-width) * 3) + 30px);
-    z-index: 120;
-    width: min(280px, calc(100vw - 32px));
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: rgba(15, 23, 42, 0.98);
-    box-shadow: var(--shadow-popover);
-}
-
-.season-header-popover[hidden] {
-    display: none;
 }
 
 .season-header-popover__header,
@@ -561,7 +529,7 @@
     position: absolute;
     left: 10px;
     right: 10px;
-    bottom: 4px;
+    bottom: 16px;
     height: 28px;
     border-top: 1px solid var(--track-color);
     border-radius: 999px 999px 0 0;
@@ -570,7 +538,7 @@
 .astro-indicator__orb {
     position: absolute;
     left: var(--astro-x);
-    bottom: var(--astro-y);
+    bottom: calc(var(--astro-y) + 7px);
     width: 13px;
     height: 13px;
     border-radius: 50%;
@@ -580,8 +548,11 @@
     animation: astroPulse 2.6s ease-in-out infinite;
 }
 
-.astro-indicator__label {
-    display: none;
+.astro-indicator::after {
+    content: "Sol";
+    position: absolute;
+    bottom: 4px;
+    font-weight: 700;
 }
 
 .astro-indicator--day {
@@ -617,23 +588,6 @@
     left: 5px;
     border-radius: 50%;
     background: var(--bg-surface);
-}
-
-.astro-popover {
-    position: absolute;
-    top: calc(100% + 10px);
-    right: calc(var(--header-status-chip-width) + 10px);
-    z-index: 120;
-    width: min(260px, calc(100vw - 32px));
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: rgba(15, 23, 42, 0.98);
-    box-shadow: var(--shadow-popover);
-}
-
-.astro-popover[hidden] {
-    display: none;
 }
 
 .astro-popover__header,
@@ -739,10 +693,6 @@
     background: rgba(15, 23, 42, 0.88);
 }
 
-.moon-indicator__value {
-    display: none;
-}
-
 .moon-indicator--nova,
 .moon-indicator--minguante {
     --moon-color: #94a3b8;
@@ -772,23 +722,6 @@
 .moon-indicator--quarto-minguante .moon-indicator__orb::after {
     left: -1px;
     right: auto;
-}
-
-.moon-popover {
-    position: absolute;
-    top: calc(100% + 10px);
-    right: 0;
-    z-index: 120;
-    width: min(280px, calc(100vw - 32px));
-    padding: 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: rgba(15, 23, 42, 0.98);
-    box-shadow: var(--shadow-popover);
-}
-
-.moon-popover[hidden] {
-    display: none;
 }
 
 .moon-popover__header,
@@ -905,4 +838,75 @@
     border: 1px solid var(--border);
     padding: 0 12px;
     border-radius: var(--radius-md);
+}
+
+.header-status > button[aria-controls] {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    width: var(--header-status-chip-width);
+    height: var(--header-status-chip-height);
+    gap: 3px;
+    padding: 0 0 4px;
+    color: var(--text-primary);
+    font: 600 .8rem/1.15 var(--font);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    cursor: pointer;
+    container-type: inline-size;
+}
+.season-indicator__value { font-size: min(1em, 19cqi); }
+.wind-indicator {
+    border: 1px solid rgba(56, 189, 248, .36);
+    border-radius: var(--radius-md);
+    background: var(--accent-dim);
+}
+.wind-indicator svg { color: #7dd3fc; }
+.wind-indicator small { font-size: min(.68rem, 18cqi); }
+.wind-indicator.is-history svg { height: 15px; }
+.wind-indicator.is-history { gap: 1px; }
+.wind-indicator.is-history strong::before { content: "Média"; display: block; font-size: .62rem; color: var(--text-secondary); }
+.wind-indicator__value { font-size: min(1em, 23cqi); }
+.wind-popover .chip-body { display: flex; flex-direction: column; gap: .4rem; }
+.wind-popover .wind-title { color: #7dd3fc; padding-right: 2rem; }
+.wind-popover .wind-conditions { flex-direction: column; align-items: start; gap: .15rem; }
+.wind-popover .wind-reading strong { font-size: 1.4rem; }
+.wind-popover p { color: var(--text-secondary); margin: 0; }
+.header-status .wind-popover { width: min(16rem, 100%); }
+.chip-panel {
+    position: absolute;
+    top: 0;
+    z-index: 120;
+    width: min(20rem, 100%);
+    max-height: calc(100dvh - 1rem);
+    overflow: auto;
+    padding: .9rem;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-lg);
+    background: var(--bg-card);
+    color: var(--text-primary);
+    box-shadow: var(--shadow-popover);
+    font-size: .88rem;
+}
+.chip-body > [class$="__header"] { padding-right: 2rem; }
+.chip-close {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--text-primary);
+    font: 400 1.5rem var(--font);
+    cursor: pointer;
+}
+.header-status button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+@media (prefers-reduced-motion: no-preference) {
+    .chip-panel:not([hidden]) { animation: expandirChip .18s ease-out; }
+    @keyframes expandirChip {
+        from { opacity: .4; transform: scale(.48); }
+        to { opacity: 1; transform: scale(1); }
+    }
 }

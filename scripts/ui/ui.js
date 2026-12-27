@@ -290,6 +290,53 @@
         });
     }
 
+    function fecharChip(devolverFoco = false) {
+        const botao = document.querySelector('.header-status > button[aria-expanded="true"]');
+        if (!botao) return;
+        document.getElementById(botao.getAttribute("aria-controls")).hidden = true;
+        botao.setAttribute("aria-expanded", "false");
+        if (devolverFoco) botao.focus({ preventScroll: true });
+    }
+
+    function configurarChips(cabecalho) {
+        const faixa = cabecalho.querySelector(".header-status");
+        if (!faixa) return;
+
+        function posicionar() {
+            const botao = faixa.querySelector('button[aria-expanded="true"]');
+            if (!botao) return;
+            const painel = document.getElementById(botao.getAttribute("aria-controls"));
+            const centro = botao.offsetLeft + botao.offsetWidth / 2;
+            const esquerda = Math.max(0, Math.min(centro - painel.offsetWidth / 2, faixa.clientWidth - painel.offsetWidth));
+            painel.style.left = esquerda + "px";
+            painel.style.transformOrigin = (centro - esquerda) + "px top";
+        }
+
+        faixa.addEventListener("click", evento => {
+            if (evento.target.closest(".chip-close")) return fecharChip(true);
+            const botao = evento.target.closest("button[aria-controls]");
+            if (!botao) return;
+            const painel = document.getElementById(botao.getAttribute("aria-controls"));
+            const abrir = painel.hidden;
+            fecharChip();
+            if (!abrir) return;
+            botao.setAttribute("aria-expanded", "true");
+            painel.hidden = false;
+            posicionar();
+            if (evento.detail === 0) painel.querySelector(".chip-close").focus({ preventScroll: true });
+        });
+
+        function fecharFora(evento) {
+            if (!evento.target.closest('.chip-panel, .header-status > button[aria-expanded="true"]')) fecharChip();
+        }
+        document.addEventListener("pointerdown", fecharFora, true);
+        document.addEventListener("focusin", fecharFora);
+        document.addEventListener("keydown", evento => {
+            if (evento.key === "Escape") fecharChip(true);
+        });
+        window.addEventListener("resize", posicionar);
+    }
+
     function configurarCabecalhoMovel() {
         const cabecalho = document.querySelector(".app-header");
         if (!cabecalho || cabecalho.dataset.autoHideReady === "true") return;
@@ -334,7 +381,7 @@
             quadroPendente = true;
             window.requestAnimationFrame(atualizarCabecalho);
         }, { passive: true });
-        window.addEventListener("header-popover-open", mostrarCabecalho);
+        configurarChips(cabecalho);
         cabecalho.addEventListener("focusin", mostrarCabecalho);
         consultaMovel.addEventListener?.("change", () => {
             mostrarCabecalho();
@@ -376,6 +423,7 @@
         getActiveTabName: obterNomeAbaAtiva,
         setupCollapsibleSections: configurarSecoesRecolhiveis,
         setupMobileHeader: configurarCabecalhoMovel,
+        closeHeaderChip: fecharChip,
         setupDateControls: configurarControlesData,
         setupTabSwipe: configurarDeslizeAbas,
         setupTabs: configurarAbas,

@@ -108,15 +108,13 @@ try {
             prefixoVisivel: getComputedStyle(prefixo).display !== "none",
             valorVisivel: getComputedStyle(valor).display !== "none",
             valorDentroDoChip: caixaValor.left >= caixaIndicador.left && caixaValor.right <= caixaIndicador.right,
-            valorAcimaDoGrafico: Number(getComputedStyle(valor).zIndex) >= 2,
-            fundoValor: getComputedStyle(valor).backgroundColor,
+            valorAbaixoDoPrefixo: caixaValor.top >= prefixo.getBoundingClientRect().bottom,
         };
     });
     verificar.equal(legibilidadeAqi.prefixoVisivel, true, "Chip móvel deve identificar o valor como AQI.");
     verificar.equal(legibilidadeAqi.valorVisivel, true, "Valor móvel do AQI deve permanecer visível.");
     verificar.equal(legibilidadeAqi.valorDentroDoChip, true, "Valor do AQI deve caber dentro do chip.");
-    verificar.equal(legibilidadeAqi.valorAcimaDoGrafico, true, "Valor do AQI deve ficar acima do medidor decorativo.");
-    verificar.match(legibilidadeAqi.fundoValor, /rgba?\(/, "Valor do AQI deve possuir fundo de contraste.");
+    verificar.equal(legibilidadeAqi.valorAbaixoDoPrefixo, true, "O valor deve aparecer abaixo do prefixo AQI.");
 
     for (const largura of [320, 390]) {
         const paginaChip = await navegador.newPage({ viewport: { width: largura, height: 844 } });
@@ -128,7 +126,7 @@ try {
             const valor = chip.querySelector(".aqi-indicator__value");
             valor.textContent = "500";
             const c = chip.getBoundingClientRect(), p = prefixo.getBoundingClientRect(), v = valor.getBoundingClientRect();
-            return { cabe: v.right <= c.right && v.bottom <= c.bottom && v.left >= p.right, fonte: parseFloat(getComputedStyle(valor).fontSize), prefixo: parseFloat(getComputedStyle(prefixo).fontSize) };
+            return { cabe: v.right <= c.right && v.bottom <= c.bottom && v.top >= p.bottom && v.left >= c.left && p.left >= c.left && p.right <= c.right, fonte: parseFloat(getComputedStyle(valor).fontSize), prefixo: parseFloat(getComputedStyle(prefixo).fontSize) };
         });
         verificar.equal(medidas.cabe, true, "AQI de tres digitos nao deve sobrepor o prefixo.");
         verificar.ok(medidas.fonte >= 13 && medidas.prefixo >= 10);
@@ -209,15 +207,17 @@ try {
         await paginaCabecalho.waitForFunction(() => document.querySelector(".app-header").getBoundingClientRect().top >= -1);
         verificar.equal(await paginaCabecalho.locator(".app-header").evaluate(el => el.classList.contains("is-hidden-on-scroll")), false,
             "Cabeçalho deve reaparecer ao subir.");
-        await paginaCabecalho.evaluate(() => {
-            document.getElementById("seasonIndicator").setAttribute("aria-expanded", "true");
-            window.dispatchEvent(new CustomEvent("header-popover-open", { detail: { source: "season" } }));
-            window.scrollTo(0, 700);
-        });
+        await paginaCabecalho.locator("#windIndicator").tap();
+        await paginaCabecalho.locator("#windPopover").waitFor();
+        await paginaCabecalho.touchscreen.tap(4, 250);
+        verificar.equal(await paginaCabecalho.locator("#windPopover").isVisible(), false);
+        await paginaCabecalho.locator("#seasonIndicator").tap();
+        await paginaCabecalho.locator("#seasonPopover").waitFor();
+        await paginaCabecalho.evaluate(() => window.scrollTo(0, 700));
         await paginaCabecalho.waitForTimeout(100);
         verificar.equal(await paginaCabecalho.locator(".app-header").evaluate(el => el.classList.contains("is-hidden-on-scroll")), false,
             "Cabeçalho deve permanecer visível com popover aberto nas duas orientações.");
-        await paginaCabecalho.evaluate(() => document.getElementById("seasonIndicator").setAttribute("aria-expanded", "false"));
+        await paginaCabecalho.keyboard.press("Escape");
     }
     await paginaCabecalho.setViewportSize({ width: 932, height: 430 });
     await paginaCabecalho.emulateMedia({ reducedMotion: "reduce" });

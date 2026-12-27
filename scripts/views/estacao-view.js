@@ -279,6 +279,7 @@
         const ponto = { latitude, longitude, signal: controle.signal };
         const rotulo = data.split("-").reverse().join("/");
         const avisar = mensagem => {
+            window.VentoView.avisarChip(`${rotulo} · ${mensagem}`);
             raiz.hidden = false;
             const estado = document.createElement("p");
             estado.className = "state-message";

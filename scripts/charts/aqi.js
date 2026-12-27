@@ -99,24 +99,6 @@
         janelaDetalhes = document.getElementById(idJanelaDetalhes);
         if (!indicador || !janelaDetalhes) return;
 
-        indicador.addEventListener("click", evento => {
-            evento.stopPropagation();
-            alternarDetalhes();
-        });
-
-        document.addEventListener("click", evento => {
-            if (!janelaDetalhes || janelaDetalhes.hidden) return;
-            if (janelaDetalhes.contains(evento.target) || indicador.contains(evento.target)) return;
-            fecharDetalhes();
-        });
-
-        document.addEventListener("keydown", evento => {
-            if (evento.key === "Escape") fecharDetalhes();
-        });
-        window.addEventListener("header-popover-open", evento => {
-            if (evento.detail?.source !== "aqi") fecharDetalhes();
-        });
-
         renderizarIndisponibilidade();
     }
 
@@ -271,7 +253,7 @@
         if (elementoEstado) elementoEstado.textContent = "--";
 
         janelaDetalhes.hidden = true;
-        janelaDetalhes.innerHTML = `
+        janelaDetalhes.querySelector(".chip-body").innerHTML = `
             <div class="aqi-popover__header">
                 <span>${titulo}</span>
                 <strong>--</strong>
@@ -289,7 +271,7 @@
             </li>
         `).join("");
 
-        janelaDetalhes.innerHTML = `
+        janelaDetalhes.querySelector(".chip-body").innerHTML = `
             <div class="aqi-popover__header">
                 <span>AQI estimado da Sala</span>
                 <strong>${resultado.aqi}</strong>
@@ -310,7 +292,7 @@
 
     function renderizarDetalhesExternos(resultado) {
         janelaDetalhes.hidden = true;
-        janelaDetalhes.innerHTML = `
+        janelaDetalhes.querySelector(".chip-body").innerHTML = `
             <div class="aqi-popover__header">
                 <span>AQI externo</span>
                 <strong>${resultado.aqi}</strong>
@@ -325,22 +307,6 @@
             </dl>
             <p class="aqi-popover__note">Dado externo da API Open-Meteo Air Quality; não usa sensores internos da estação.</p>
         `;
-    }
-
-    function alternarDetalhes() {
-        if (janelaDetalhes.hidden) {
-            window.dispatchEvent(new CustomEvent("header-popover-open", { detail: { source: "aqi" } }));
-            janelaDetalhes.hidden = false;
-            indicador.setAttribute("aria-expanded", "true");
-        } else {
-            fecharDetalhes();
-        }
-    }
-
-    function fecharDetalhes() {
-        if (!janelaDetalhes || !indicador) return;
-        janelaDetalhes.hidden = true;
-        indicador.setAttribute("aria-expanded", "false");
     }
 
     function formatarInstanteRegistro(instanteRegistro) {

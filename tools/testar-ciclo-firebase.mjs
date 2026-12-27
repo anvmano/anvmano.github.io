@@ -10,6 +10,7 @@ const renders = [];
 const aviso = { hidden: true, textContent: "" };
 let proximoFrame = 0;
 let cancelamentos = 0;
+let fechamentosChips = 0;
 
 const window = {
     AppConfig: {
@@ -31,7 +32,7 @@ const window = {
     EstacaoView: { render: ({ latestData }) => renders.push({ ...latestData }) },
     QuartoView: { render: () => {} }, AquarioView: { render: () => {} }, SalaView: { render: () => {} },
     ClimateAqi: { update: () => {} },
-    ClimateUI: { getActiveTabName: () => "Tab0", renderEmptyState: () => {} }, PublicWeatherView: { atualizarUsuario: () => {}, mostrar: () => {} },
+    ClimateUI: { closeHeaderChip: () => { fechamentosChips++; }, getActiveTabName: () => "Tab0", renderEmptyState: () => {} }, PublicWeatherView: { atualizarUsuario: () => {}, mostrar: () => {} },
 };
 for (const nome of [
     "ClimateDataQuality", "ClimateAnalytics", "ClimateInsightsAmbientais", "ClimateSolar",
@@ -51,6 +52,7 @@ vm.runInContext(readFileSync(new URL("../scripts/main.js", import.meta.url), "ut
 
 const primeira = vm.runInContext("configurarEscutasFirebase()", contexto);
 vm.runInContext("inicializarModoPublico(null, false)", contexto);
+assert.equal(fechamentosChips, 1, "A troca de sessão deve fechar os detalhes do cabeçalho");
 vm.runInContext("modoPublicoAtivo = false", contexto);
 const segunda = vm.runInContext("configurarEscutasFirebase()", contexto);
 resolverInicializacao();

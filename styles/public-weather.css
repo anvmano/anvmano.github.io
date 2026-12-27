@@ -846,7 +846,7 @@
 .wind-level--forte { color: #fda4af; background: rgba(251, 113, 133, .1); }
 .wind-conditions { grid-area: conditions; gap: .25rem 2rem; }
 .wind-conditions span { display: inline-flex; align-items: center; gap: .35rem; }
-.wind-conditions svg, .wind-action, .wind-dial, .wind-days summary { color: var(--accent); }
+.wind-conditions svg, .wind-action, .wind-dial { color: var(--accent); }
 .wind-action { grid-area: action; justify-self: end; font-weight: 600; }
 .wind-action::after {
     content: "";
@@ -868,15 +868,6 @@
 .wind-content p, .wind-day { margin: .6rem 0; font-size: .84rem; }
 .wind-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: .75rem; margin: .8rem 0; }
 .wind-stats dd { margin: 0; font-weight: 600; }
-.wind-rose { display: flex; align-items: center; gap: 1rem; margin-block: 1rem; }
-.wind-rose svg { flex: none; width: min(14rem, 100%); }
-.wind-days summary { padding: .8rem 0; }
-.wind-days p { padding-top: .6rem; border-top: 1px solid var(--border); }
-.wind-days strong { margin-right: .5rem; }
-@media (min-width: 1080px) {
-    .wind-history { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 1.5rem; }
-    .wind-stats { grid-template-columns: 1fr 1fr; }
-}
 @media (max-width: 940px) {
     .wind-conditions { flex-direction: column; align-items: start; }
     .wind-stats { grid-template-columns: repeat(2, 1fr); }
@@ -892,5 +883,4 @@
     .wind-conditions { gap: .1rem; }
     .wind-info { grid-template-columns: 4.5rem 1fr; gap: .65rem; }
     .wind-info > div:last-child { grid-column: 1 / -1; }
-    .wind-rose { flex-direction: column; }
 }

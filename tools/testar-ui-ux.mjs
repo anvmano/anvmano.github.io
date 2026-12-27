@@ -267,7 +267,55 @@ async function testarContextoTabelas() {
     }
 }
 
+async function verificarChips(page, privado, width) {
+    await page.evaluate(interno => {
+        window.ClimateUI.setupMobileHeader();
+        window.ClimateSeason.setup();
+        window.ClimateMoon.setup();
+        document.getElementById("authLogoutButton").hidden = !interno;
+        window.scrollTo(0, 0);
+    }, privado);
+    const chips = page.locator(".header-status > button[aria-controls]");
+    const medidas = await chips.evaluateAll(lista => lista.map(el => [el.offsetWidth, el.offsetHeight]));
+    assert.equal(medidas.length, 5);
+    assert.ok(medidas.every(([w, h]) => Math.abs(w - medidas[0][0]) <= 1 && h === medidas[0][1] && w >= 44 && h >= 44));
+    assert.equal(await page.locator("#windIndicator").innerText(), privado ? "18 km/h" : "8 km/h");
+    const linha = page.locator(".app-header");
+    await linha.evaluate(el => el.classList.remove("is-hidden-on-scroll"));
+    const nome = privado ? "estacao" : "publico";
+    if ([320, 390, 768, 1440].includes(width)) {
+        await linha.screenshot({ path: `ui-ux-evidence/vento/chips-${nome}-${width}.png` });
+    }
+    for (const id of ["season", "aqi", "wind", "astro", "moon"]) {
+        const botao = page.locator("#" + id + "Indicator");
+        const painel = page.locator("#" + id + "Popover");
+        await botao.press("Enter");
+        await painel.waitFor();
+        assert.equal(await page.locator(".chip-panel:visible").count(), 1);
+        assert.equal(await botao.getAttribute("aria-expanded"), "true");
+        assert.ok(await painel.evaluate(el => el.offsetTop === 0 && el.scrollWidth <= el.clientWidth &&
+            el.offsetLeft + el.offsetWidth <= el.offsetParent.clientWidth + 1));
+        if (id === "wind") {
+            assert.match(await painel.innerText(), /Vindo de nordeste/);
+            if ([320, 390, 768, 1440].includes(width)) {
+                await page.screenshot({ clip: { x: 0, y: 0, width, height: 300 }, animations: "disabled",
+                    path: `ui-ux-evidence/vento/chips-${nome}-aberto-${width}.png` });
+            }
+        }
+        await page.keyboard.press("Escape");
+        assert.equal(await painel.isVisible(), false);
+        assert.equal(await botao.evaluate(el => el === document.activeElement), true);
+    }
+    await page.locator("#windIndicator").click();
+    await page.mouse.click(2, 250);
+    assert.equal(await page.locator("#windPopover").isVisible(), false);
+    await page.locator("#windIndicator").click();
+    await page.locator("#windPopover .chip-close").click();
+    assert.equal(await page.locator("#windIndicator").getAttribute("aria-expanded"), "false");
+}
+
 async function verificarVento(page, seletor, width) {
+    await verificarChips(page, seletor === "#stationWind", width);
     const painel = page.locator(seletor + " .wind-panel");
     const cabecalho = painel.locator(":scope > summary");
     const texto = await cabecalho.innerText();
@@ -289,9 +337,9 @@ async function verificarVento(page, seletor, width) {
     assert.match(info, /Open-Meteo a 10 m/);
     await page.waitForFunction(sel => window.Chart.getChart(document.querySelector(sel + " canvas"))?.width > 0, seletor);
     assert.equal(await painel.locator("canvas").evaluate(el => window.Chart.getChart(el).data.datasets.length), 2);
-    assert.match(await painel.innerText(), /24 de 24 horários/);
-    await painel.locator(".wind-days summary").click();
-    assert.equal(await painel.locator(".wind-days p").count(), 15);
+    assert.equal(await painel.locator(".wind-stats dd").count(), 4);
+    assert.doesNotMatch(await painel.innerText(), /de 24 horários|Previsão de vento|horários com direção/);
+    assert.equal(await painel.locator(".wind-days, .wind-rose").count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     if ([390, 1440].includes(width)) {
         await painel.screenshot({ style: ".app-header, .tab-toolbar { visibility: hidden !important; }", path: "ui-ux-evidence/vento/" + seletor.slice(1) + "-" + width + ".png" });
@@ -651,7 +699,9 @@ async function verificarSeletorVento(page, width) {
     assert.match(texto, /24 km\/h às 23h/);
     assert.match(texto, /42 km\/h · 06h–07h/);
     assert.doesNotMatch(texto, /Vento agora|Previsão|Últimas 24 horas|99 km\/h|em 3h/i);
-    assert.equal(await painel.locator(".wind-rose").count(), 1);
+    assert.equal(await painel.locator(".wind-rose").count(), 0);
+    assert.match(await page.locator("#windIndicator").getAttribute("aria-label"), /Vento médio.*12,5 km\/h/);
+    assert.ok((await page.locator("#windPopover").textContent()).includes(anterior(3).split("-").reverse().join("/")));
     assert.equal(await painel.locator(".wind-days").count(), 0);
     assert.deepEqual(await page.evaluate(() => {
         const labels = window.instanciasTeste.plotWind.data.labels;
@@ -687,7 +737,8 @@ async function verificarSeletorVento(page, width) {
     await page.locator("#btnToday").click();
     await painel.getByText(/Vento agora/).first().waitFor();
     assert.match(await painel.innerText(), /19 km\/h/);
-    assert.equal(await painel.locator(".wind-days").count(), 1);
+    assert.equal(await painel.locator(".wind-days").count(), 0);
+    assert.equal(await page.locator("#windIndicator").innerText(), "19 km/h");
     assert.equal(await page.evaluate(() => window.pedidosVento.at(-1).inicio), null);
     assert.equal(await page.evaluate(() => window.EstacaoView.obterDadosExternosAtuais().climaAtual.velocidadeVento), 18);
     assert.deepEqual(erros, []);
@@ -910,6 +961,7 @@ async function testarLayoutEstacao() {
                 assert.equal(await page.evaluate(() => { window.liberarVento(); return window.sinalAnterior.aborted; }), true);
             }
             assert.equal(await page.locator("#stationWind").isVisible(), false);
+            assert.equal(await page.locator("#windIndicator").textContent().then(t => t.trim()), "--");
             assert.equal(await page.locator("#stationWind canvas").count(), 0);
             await page.close();
         }

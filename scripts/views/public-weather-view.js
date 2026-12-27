@@ -140,6 +140,7 @@
         if (focoPrivado) elementos.entradaBusca?.focus({ preventScroll: true });
         window.ClimateAqi?.updateExternal?.(null);
         publicarEventosSolares(null);
+        window.VentoView?.mostrarChipAtual(ultimaConsultaExibida?.climaAtual);
         if (!consultaRestaurada) {
             consultaRestaurada = true;
             restaurarUltimaConsulta().catch(erro => {
@@ -149,6 +150,8 @@
     }
 
     function ocultar() {
+        window.ClimateUI?.closeHeaderChip();
+        window.VentoView?.mostrarChipAtual(null);
         elementos.publicApp?.setAttribute("hidden", "");
         elementos.privateApp?.removeAttribute("hidden");
         elementos.chat?.removeAttribute("hidden");
@@ -371,7 +374,7 @@
             chartInstances: graficos,
             getZoomOptions: obterOpcoesZoomPublico,
         });
-        ultimaConsultaExibida = { local: dados.origem.rotulo, data: formatarDataHora(dados.atualizadoEm) };
+        ultimaConsultaExibida = { climaAtual: dados.climaAtual, local: dados.origem.rotulo, data: formatarDataHora(dados.atualizadoEm) };
         return true;
     }
 
@@ -1113,6 +1116,7 @@
     }
 
     function limparContextoConsultaPublica() {
+        window.VentoView?.mostrarChipAtual(null);
         limparGraficos();
         window.ClimateAqi?.updateExternal?.(null);
         publicarEventosSolares(null);

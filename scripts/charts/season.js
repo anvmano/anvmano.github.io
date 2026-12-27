@@ -16,25 +16,7 @@
 
         if (!indicador || !janelaDetalhes) return;
 
-        indicador.addEventListener("click", evento => {
-            evento.stopPropagation();
-            alternarPopover();
-        });
-
-        document.addEventListener("click", evento => {
-            if (!janelaDetalhes || janelaDetalhes.hidden) return;
-            if (janelaDetalhes.contains(evento.target) || indicador.contains(evento.target)) return;
-            fecharPopover();
-        });
-
-        document.addEventListener("keydown", evento => {
-            if (evento.key === "Escape") fecharPopover();
-        });
-
-        window.addEventListener("header-popover-open", evento => {
-            if (evento.detail?.source !== "season") fecharPopover();
-        });
-
+        indicador.addEventListener("click", () => atualizarModulo());
         atualizarModulo();
     }
 
@@ -70,7 +52,7 @@
         if (valor) valor.textContent = "--";
 
         janelaDetalhes.hidden = true;
-        janelaDetalhes.innerHTML = `
+        janelaDetalhes.querySelector(".chip-body").innerHTML = `
             <div class="season-header-popover__header">
                 <span>Estação do ano</span>
                 <strong>--</strong>
@@ -80,7 +62,7 @@
     }
 
     function renderizarPopover(estado) {
-        janelaDetalhes.innerHTML = `
+        janelaDetalhes.querySelector(".chip-body").innerHTML = `
             <div class="season-header-popover__header">
                 <span>Estação do ano</span>
                 <strong>${estado.estacao.nome}</strong>
@@ -94,25 +76,6 @@
                 `).join("")}
             </dl>
         `;
-    }
-
-    function alternarPopover() {
-        if (!indicador || !janelaDetalhes) return;
-
-        if (janelaDetalhes.hidden) {
-            window.dispatchEvent(new CustomEvent("header-popover-open", { detail: { source: "season" } }));
-            atualizarModulo();
-            janelaDetalhes.hidden = false;
-            indicador.setAttribute("aria-expanded", "true");
-        } else {
-            fecharPopover();
-        }
-    }
-
-    function fecharPopover() {
-        if (!indicador || !janelaDetalhes) return;
-        janelaDetalhes.hidden = true;
-        indicador.setAttribute("aria-expanded", "false");
     }
 
     function obterEstadoDaEstacao(dados) {

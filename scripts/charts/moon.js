@@ -25,25 +25,7 @@
 
         if (!indicador || !janelaDetalhes) return;
 
-        indicador.addEventListener("click", evento => {
-            evento.stopPropagation();
-            alternarPopover();
-        });
-
-        document.addEventListener("click", evento => {
-            if (!janelaDetalhes || janelaDetalhes.hidden) return;
-            if (janelaDetalhes.contains(evento.target) || indicador.contains(evento.target)) return;
-            fecharPopover();
-        });
-
-        document.addEventListener("keydown", evento => {
-            if (evento.key === "Escape") fecharPopover();
-        });
-
-        window.addEventListener("header-popover-open", evento => {
-            if (evento.detail?.source !== "moon") fecharPopover();
-        });
-
+        indicador.addEventListener("click", () => atualizarModulo());
         atualizarModulo();
     }
 
@@ -63,7 +45,7 @@
         indicador.setAttribute("aria-label", `${estado.nomeCurto}. ${descricao}`);
 
         const valor = indicador.querySelector(".moon-indicator__value");
-        if (valor) valor.textContent = estado.nomeCurto;
+        if (valor) valor.textContent = estado.iluminacao + "%";
 
         renderizarPopover(estado);
     }
@@ -107,7 +89,7 @@
         if (valor) valor.textContent = "--";
 
         janelaDetalhes.hidden = true;
-        janelaDetalhes.innerHTML = `
+        janelaDetalhes.querySelector(".chip-body").innerHTML = `
             <div class="moon-popover__header">
                 <span>Fase da lua</span>
                 <strong>--</strong>
@@ -117,7 +99,7 @@
     }
 
     function renderizarPopover(estado) {
-        janelaDetalhes.innerHTML = `
+        janelaDetalhes.querySelector(".chip-body").innerHTML = `
             <div class="moon-popover__header">
                 <span>Fase da lua</span>
                 <strong>${estado.fase.nome}</strong>
@@ -129,25 +111,6 @@
                 <div><dt>Próxima nova</dt><dd>${formatarDataCompleta(estado.proximaNova)}</dd></div>
             </dl>
         `;
-    }
-
-    function alternarPopover() {
-        if (!indicador || !janelaDetalhes) return;
-
-        if (janelaDetalhes.hidden) {
-            window.dispatchEvent(new CustomEvent("header-popover-open", { detail: { source: "moon" } }));
-            atualizarModulo();
-            janelaDetalhes.hidden = false;
-            indicador.setAttribute("aria-expanded", "true");
-        } else {
-            fecharPopover();
-        }
-    }
-
-    function fecharPopover() {
-        if (!indicador || !janelaDetalhes) return;
-        janelaDetalhes.hidden = true;
-        indicador.setAttribute("aria-expanded", "false");
     }
 
     function obterFase(fracao) {
