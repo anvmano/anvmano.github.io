@@ -305,6 +305,13 @@ async function verificarChips(page, privado, width) {
         await page.keyboard.press("Escape");
         assert.equal(await painel.isVisible(), false);
         assert.equal(await botao.evaluate(el => el === document.activeElement), true);
+        if (width === 390 || width === 1440) {
+            await botao.click();
+            await painel.locator(".chip-body").click();
+            assert.equal(await painel.isVisible(), false);
+            assert.equal(await botao.getAttribute("aria-expanded"), "false");
+            assert.equal(await botao.evaluate(el => el === document.activeElement), true);
+        }
     }
     await page.locator("#windIndicator").click();
     await page.mouse.click(2, 250);
@@ -414,9 +421,9 @@ async function testarPublicoResponsivo() {
                         const data = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() + indice, 12);
                         return {
                             data: data.toISOString().slice(0, 10),
-                            velocidadeVentoMaxima: 18, rajadaVentoMaxima: 30, direcaoVentoDominante: 90,
+                            velocidadeVentoMaxima: 18, rajadaVentoMaxima: indice === 14 ? null : indice === 13 ? 0 : 30 + indice, direcaoVentoDominante: 90,
                             temperaturaMaxima: 29 + indice / 3,
-                            temperaturaMinima: 18 + indice / 4,
+                            temperaturaMinima: indice === 14 ? null : indice === 13 ? 0 : 18 + indice / 4,
                             probabilidadeChuva: (indice * 13) % 100,
                             precipitacao: indice % 3 === 0 ? 2.4 : 0,
                             indiceUv: 5 + indice / 4,
@@ -481,7 +488,26 @@ async function testarPublicoResponsivo() {
                 }
                 await page.waitForFunction(() => !!window.Chart?.getChart?.("publicChartRainPrecipitation") && !!window.Chart?.getChart?.("publicChartRainProbability"));
                 await page.waitForFunction(() => !!window.Chart?.getChart?.("publicChartForecastTemperature"));
-                assert.equal(await page.locator("#publicForecastMap [data-forecast-index]").count(), 15);
+                const dias = page.locator("#publicForecastMap [data-forecast-index]");
+                assert.equal(await dias.count(), 15);
+                assert.equal(await dias.locator("span").count(), 15 * 5);
+                assert.deepEqual(await dias.nth(4).locator("span").allTextContents(), ["30°", "19°", "52%", "34", "6.0"]);
+                assert.match(await dias.nth(4).getAttribute("aria-label"), /mínima 19.0°C.*rajadas de até 34 km\/h/);
+                for (const [indice, minima, rajada] of [[13, "0°", "0"], [14, "--", "--"]]) {
+                    assert.equal(await dias.nth(indice).locator(".public-forecast-day__minimum").textContent(), minima);
+                    assert.equal(await dias.nth(indice).locator(".public-forecast-day__gust").textContent(), rajada);
+                }
+                const mapa = page.locator("#publicForecastMap");
+                assert.ok(await mapa.evaluate(el => {
+                    const linhas = [...el.querySelectorAll(".public-forecast-map__labels > span")];
+                    const celulas = [...el.querySelector(".public-forecast-day").children];
+                    const centro = item => item.getBoundingClientRect().top + item.offsetHeight / 2;
+                    return linhas.length === 6 && linhas.every((item, i) =>
+                        Math.abs(centro(item) - centro(celulas[i])) <= 1 && item.scrollWidth <= item.clientWidth);
+                }));
+                if ([320, 390, 768, 1440].includes(width)) {
+                    await mapa.screenshot({ style: ".app-header { visibility: hidden !important; }", path: `ui-ux-evidence/vento/previsao-${width}.png` });
+                }
                 await verificarVento(page, "#publicWind", width);
                 assert.equal(await page.locator(".public-forecast-charts .chart-card").count(), 3);
                 assert.equal(await page.locator(".public-metric-charts .chart-card").count(), 6);
@@ -492,6 +518,7 @@ async function testarPublicoResponsivo() {
                     "publicChartForecastUv",
                 ].map(id => window.Chart.getChart(id).getActiveElements()[0]?.index));
                 assert.deepEqual(indicesSincronizados, [4, 4, 4]);
+                assert.match(await page.locator("#publicWindDay").innerText(), /Rajada máxima 34 km\/h/);
                 assert.equal(await page.locator('#publicForecastMap [data-forecast-index="4"]').evaluate(el => el.classList.contains("is-active")), true);
                 const ordemGraficos = await page.evaluate(() => {
                     const chuva = document.getElementById("publicChartRainProbability-container").getBoundingClientRect();

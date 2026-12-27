@@ -11,7 +11,7 @@ O escopo inclui o painel público, a aba Estação no modo privado e as resposta
 O componente compartilhado em `scripts/views/vento-view.js` usa os cálculos de `scripts/data/vento.js` e a janela horária de `scripts/data/data-utils.js`. O gráfico é criado na primeira expansão. A seção **Detalhes** mostra a hora local da consulta e a fonte da estimativa a 10 m. Os limites inclusivos em km/h seguem a [tabela Beaufort do governo canadense](https://www.canada.ca/en/environment-climate-change/services/general-marine-weather-information/understanding-forecasts/beaufort-wind-scale-table.html), com a última classe aberta a partir de 118 km/h.
 
 - [x] Exibir o mesmo card expansível em `#publicWind` e `#stationWind`. O chip de vento acompanha o card e mostra a velocidade arredondada. No histórico, o chip indica que o valor é uma média. Ao tocar, exibe o período, a velocidade, a intensidade, a direção e as rajadas sem nova consulta.
-- [x] No cabeçalho, manter Estação, AQI, Vento, Sol e Lua do mesmo tamanho. Abrir um de cada vez sobre os vizinhos e fechar com toque fora, botão de fechar ou Escape.
+- [x] No cabeçalho, manter Estação, AQI, Vento, Sol e Lua do mesmo tamanho. Abrir um de cada vez sobre os vizinhos e fechar com toque no próprio painel, toque fora, botão de fechar ou Escape.
 - [x] Na Estação, usar a localização autorizada ou as coordenadas informadas na consulta de clima externo. A data selecionada também controla o vento na aba Estação.
 - [x] Conservar a expansão durante atualizações internas, descartar a série anterior ao mudar de ponto e limpar o card no encerramento da sessão.
 - [x] Manter a assistente no modo privado. Usar uma consulta atualizada a cada pergunta sobre o tempo.
@@ -42,7 +42,7 @@ Os rótulos do resumo agrupam as forças Beaufort para facilitar a leitura. A fo
 
 ## Entrega 3 — Direção predominante e previsão
 
-- [x] Manter no card expandido a bússola, as estatísticas, a origem predominante e o gráfico com zoom. Mostrar a origem mais frequente ou “Variável” quando houver empate. Omitir a rosa dos ventos, os percentuais, as contagens de horários e a lista de 15 dias. O mapa de previsão do painel público mantém o detalhe do vento por dia.
+- [x] Manter no card expandido a bússola, as estatísticas, a origem predominante e o gráfico com zoom. Mostrar a origem mais frequente ou “Variável” quando houver empate. Omitir a rosa dos ventos, os percentuais, as contagens de horários e a lista de 15 dias. O mapa público de 15 dias mostra máxima e mínima em °C, probabilidade de chuva, rajada máxima em km/h e índice UV. Ao selecionar uma data, mantém o detalhe de velocidade máxima, rajada e direção predominante.
 - [x] Em `buscarClima`, ampliar `daily` e mapear os dados em `montarPrevisaoQuinzeDias` conforme a tabela. Exibir no detalhe de cada dia, sem aumentar a largura da previsão no celular.
 
 | Campo da Open-Meteo | Propriedade sugerida | Rótulo |

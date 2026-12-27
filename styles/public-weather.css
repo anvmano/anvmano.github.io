@@ -497,7 +497,7 @@
 .public-forecast-map__labels,
 .public-forecast-day {
     display: grid;
-    grid-template-rows: repeat(4, 30px);
+    grid-template-rows: repeat(6, 30px);
     align-items: center;
 }
 
@@ -505,13 +505,20 @@
     position: sticky;
     left: 0;
     z-index: 2;
-    color: var(--text-muted);
+    color: var(--text-secondary);
+    line-height: 1.15;
     background: var(--bg-card);
     box-shadow: -0.75rem 0 0 var(--bg-card), 0.45rem 0 0 var(--bg-card);
     font-size: 0.68rem;
     font-weight: 750;
     text-transform: uppercase;
     letter-spacing: 0.04em;
+}
+
+.public-forecast-map__labels small {
+    display: block;
+    font-size: inherit;
+    text-transform: none;
 }
 
 .public-forecast-map__days {
@@ -555,8 +562,16 @@
     background: rgb(251 191 36 / calc(0.1 + var(--nivel) * 0.48));
 }
 
+.public-forecast-day__minimum {
+    background: rgb(99 128 255 / calc(0.1 + var(--nivel) * 0.38));
+}
+
 .public-forecast-day__rain {
     background: rgb(56 189 248 / calc(0.1 + var(--nivel) * 0.48));
+}
+
+.public-forecast-day__gust {
+    background: rgb(45 212 191 / calc(0.06 + var(--nivel) * 0.36));
 }
 
 .public-forecast-day__uv {

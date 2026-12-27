@@ -313,7 +313,7 @@
         }
 
         faixa.addEventListener("click", evento => {
-            if (evento.target.closest(".chip-close")) return fecharChip(true);
+            if (evento.target.closest(".chip-panel")) return fecharChip(true);
             const botao = evento.target.closest("button[aria-controls]");
             if (!botao) return;
             const painel = document.getElementById(botao.getAttribute("aria-controls"));

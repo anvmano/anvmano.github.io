@@ -509,7 +509,7 @@
                     <h2 id="publicForecastTitle">Previsão para os próximos 15 dias</h2>
                     <span>A partir do 8º dia, a previsão possui maior incerteza</span>
                 </div>
-                <div class="public-forecast-map" id="publicForecastMap" role="group" aria-label="Resumo diário de temperatura máxima, chuva e índice UV"></div>
+                <div class="public-forecast-map" id="publicForecastMap" role="group" aria-label="Resumo diário de temperaturas máxima e mínima, probabilidade de chuva, rajadas máximas e índice UV"></div>
                 <p id="publicWindDay" class="wind-day"></p>
                 <div class="charts-grid public-forecast-charts" tabindex="0" aria-label="Gráficos da previsão de 15 dias; deslize horizontalmente para alternar no celular">
                     ${cardCanvas("publicChartForecastTemperature", "Temperatura mínima e máxima", "Temperaturas mínima e máxima previstas para 15 dias")}
@@ -536,19 +536,31 @@
 
         mapa.innerHTML = `
             <div class="public-forecast-map__labels" aria-hidden="true">
-                <span>Dia</span><span>Máx.</span><span>Chuva</span><span>UV</span>
+                <span>Dia</span><span>Máx. °C</span><span>Mín. °C</span><span>Chuva</span>
+                <span>Rajadas<small>km/h</small></span><span>UV</span>
             </div>
             <div class="public-forecast-map__days">
                 ${dias.map((dia, indice) => {
                     const maxima = numeroValido(dia.temperaturaMaxima);
+                    const minima = numeroValido(dia.temperaturaMinima);
+                    const rajada = numeroValido(dia.rajadaVentoMaxima);
                     const chuva = numeroValido(dia.probabilidadeChuva);
                     const uv = numeroValido(dia.indiceUv);
-                    const rotulo = `${formatarDataCurta(dia.data)}: máxima ${formatarValor(maxima, "°C", 1)}, chuva ${formatarValor(chuva, "%", 0)}, UV ${formatarValor(uv, "", 1)}`;
+                    const rotulo = [
+                        formatarDataCurta(dia.data),
+                        `máxima ${formatarValor(maxima, "°C", 1)}`,
+                        `mínima ${formatarValor(minima, "°C", 1)}`,
+                        `chuva ${formatarValor(chuva, "%", 0)}`,
+                        rajada === null ? "rajadas indisponíveis" : `rajadas de até ${formatarValor(rajada, " km/h", 0)}`,
+                        `UV ${formatarValor(uv, "", 1)}`,
+                    ].join(", ");
                     return `
                         <button class="public-forecast-day${indice >= 7 ? " public-forecast-day--extended" : ""}" type="button" data-forecast-index="${indice}" aria-label="${rotulo}">
                             <strong>${formatarDataCurta(dia.data)}</strong>
                             <span class="public-forecast-day__temperature" style="--nivel: ${normalizarNivel(maxima, 18, 40)}">${formatarValor(maxima, "°", 0)}</span>
+                            <span class="public-forecast-day__minimum" style="--nivel: ${normalizarNivel(minima, 0, 25)}">${formatarValor(minima, "°", 0)}</span>
                             <span class="public-forecast-day__rain" style="--nivel: ${normalizarNivel(chuva, 0, 100)}">${formatarValor(chuva, "%", 0)}</span>
+                            <span class="public-forecast-day__gust" style="--nivel: ${normalizarNivel(rajada, 0, 80)}">${formatarValor(rajada, "", 0)}</span>
                             <span class="public-forecast-day__uv" style="--nivel: ${normalizarNivel(uv, 0, 11)}">${formatarValor(uv, "", 1)}</span>
                         </button>
                     `;

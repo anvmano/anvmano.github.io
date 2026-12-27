@@ -875,6 +875,7 @@
 .wind-popover p { color: var(--text-secondary); margin: 0; }
 .header-status .wind-popover { width: min(16rem, 100%); }
 .chip-panel {
+    cursor: pointer;
     position: absolute;
     top: 0;
     z-index: 120;

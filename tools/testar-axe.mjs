@@ -208,6 +208,10 @@ try {
         verificar.equal(await paginaCabecalho.locator(".app-header").evaluate(el => el.classList.contains("is-hidden-on-scroll")), false,
             "Cabeçalho deve reaparecer ao subir.");
         await paginaCabecalho.locator("#windIndicator").tap();
+        await paginaCabecalho.locator("#windPopover .wind-title").tap();
+        verificar.equal(await paginaCabecalho.locator("#windPopover").isVisible(), false);
+        verificar.equal(await paginaCabecalho.locator("#windIndicator").getAttribute("aria-expanded"), "false");
+        await paginaCabecalho.locator("#windIndicator").tap();
         await paginaCabecalho.locator("#windPopover").waitFor();
         await paginaCabecalho.touchscreen.tap(4, 250);
         verificar.equal(await paginaCabecalho.locator("#windPopover").isVisible(), false);
