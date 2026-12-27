@@ -827,6 +827,7 @@
     espacoNomes.intent = {
         resolveQuestionIntent: resolverIntencaoPergunta,
         resolvePeriodDates: resolverDatasPeriodo,
+        obterIndiceMesMencionadoPergunta,
         temIntencaoUltimaMedicao,
     };
 

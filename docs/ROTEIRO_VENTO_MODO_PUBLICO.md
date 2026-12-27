@@ -82,6 +82,14 @@ O componente compartilhado em `scripts/views/vento-view.js` usa os cálculos de 
 | De onde vai soprar amanhã às 15h? | A previsão para amanhã às 15h é de vento de oeste (270°). |
 | Qual será o vento máximo amanhã? E a rajada? | Amanhã, a velocidade máxima prevista é de 24 km/h, com rajadas de até 41 km/h. |
 
+### Histórico de vento por data
+
+A assistente interpreta “ontem”, “anteontem”, “há três dias”, datas como 03/12/2026 e a data selecionada na Estação. Uma continuação como “E a rajada às 15h?” conserva a data da conversa. Os horários seguem o fuso da localização consultada.
+
+Para um dia passado, a assistente consulta as estimativas de vento a 10 m da [Open-Meteo](https://open-meteo.com/en/docs) com início e fim explícitos. Para datas anteriores aos 92 dias recentes, usa a [API de reanálise histórica](https://open-meteo.com/en/docs/historical-weather-api) conforme a disponibilidade dos dados a partir de 1940. A reanálise não fornece a probabilidade de chuva prevista na época.
+
+Intervalos móveis como “últimas 48 horas” abrangem até 92 dias e excluem os horários futuros. A janela dos gráficos dos painéis permanece em 24 horas anteriores e 12 seguintes. As respostas históricas são estimativas externas e preservam lacunas na série.
+
 ## Validação antes de publicar
 
 - [x] Em `tools/testar-assistente-clima.mjs` e `tools/testar-assistente.mjs`, cobrir perguntas diretas, continuações, troca de assunto, permissão de localização, vento sem chuva, pergunta mista com dados parciais, calmaria, direção ausente, virada do dia, histórico, previsão e falha da IA. Confirmar que uma pergunta de vento não retorna uma mensagem exclusiva de chuva e que as consultas de chuva continuam funcionando.

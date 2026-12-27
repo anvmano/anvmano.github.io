@@ -68,6 +68,7 @@
             brasilApiCepUrl: "https://brasilapi.com.br/api/cep/v2",
             viaCepUrl: "https://viacep.com.br/ws",
             openMeteoGeocodingUrl: "https://geocoding-api.open-meteo.com/v1/search",
+            openMeteoArchiveUrl: "https://archive-api.open-meteo.com/v1/archive",
             openMeteoForecastUrl: "https://api.open-meteo.com/v1/forecast",
             openMeteoAirQualityUrl: "https://air-quality-api.open-meteo.com/v1/air-quality",
         },

@@ -13,7 +13,7 @@ const estado = { consultas: [], localizacoes: 0, instrucoes: [], probabilidade: 
 const contexto = { Date: DataTeste, console, URL, Intl, window: null };
 contexto.window = contexto;
 contexto.ClimateDiagnostics = { depurar() {} };
-contexto.AppConfig = { externalApis: { openMeteoForecastUrl: "https://teste/clima", openMeteoAirQualityUrl: "https://teste/aqi" } };
+contexto.AppConfig = { externalApis: { openMeteoForecastUrl: "https://teste/clima", openMeteoArchiveUrl: "https://teste/arquivo", openMeteoAirQualityUrl: "https://teste/aqi" } };
 contexto.ClimateAIService = { async generateText(instrucao) {
     if (instrucao.includes("Schema obrigatório")) return "{}";
     estado.instrucoes.push(instrucao);
@@ -30,6 +30,18 @@ contexto.fetch = async valor => {
     if (url.pathname === "/aqi") return { ok: true, json: async () => ({}) };
     estado.consultas.push(url);
     if (estado.falharApi) throw new Error("API offline");
+    if (url.searchParams.has("start_date")) {
+        if (estado.erroHistorico) return { ok: false };
+        const primeiro = Date.parse(url.searchParams.get("start_date") + "T03:00:00Z") / 1000;
+        const ultimo = Date.parse(url.searchParams.get("end_date") + "T03:00:00Z") / 1000;
+        const time = Array.from({ length: (ultimo - primeiro) / 3600 + 24 }, (_, i) => primeiro + i * 3600);
+        return { ok: true, json: async () => estado.semHistorico ? {} : {
+            timezone: estado.fuso,
+            hourly: { time, wind_speed_10m: time.map((_, i) => i % 24 === 15 ? 34 : 7),
+                wind_gusts_10m: time.map((_, i) => i % 24 === 15 ? 52 : 11), wind_direction_10m: time.map(() => 90) },
+            daily: { time: [primeiro], wind_speed_10m_max: [34], wind_gusts_10m_max: [52], wind_direction_10m_dominant: [90] },
+        } };
+    }
     const inicio = Date.parse("2026-12-05T00:00:00Z") / 1000;
     const time = Array.from({ length: 17 * 24 }, (_, i) => inicio + i * 3600);
     const serie = valor => time.map(() => valor);
@@ -137,7 +149,43 @@ assert.match((await responder("E a mínima?", { chatMemory: resposta.result.reso
 resposta = await responder("E amanhã?", { chatMemory: resposta.result.resolvedIntent });
 assert.match(resposta.answer, /máxima 24 km.h/);
 assert.match((await responder("E a rajada?", { chatMemory: resposta.result.resolvedIntent })).answer, /rajada máxima 41 km.h/);
-assert.match((await responder("Vento nas últimas 48h?")).answer, /apenas as últimas 24/);
+// A série normal não cobre esses dias inteiros. O histórico tem valores distintos dos atuais.
+resposta = await responder("Como estava o vento ontem?");
+assert.equal(resposta.result.periodo.data, "2026-12-05");
+assert.equal(resposta.result.vento.velocidades, 24);
+assert.equal(resposta.result.climaAtual, null);
+assert.equal(resposta.result.previsaoHorariaDia.fimIntervalo[0], "2026-12-05 00:00");
+assert.match(resposta.answer, /05\/12\/2026.*máxima 34 km.h.*rajada máxima 52 km.h/);
+assert.equal(estado.consultas.at(-1).searchParams.get("start_date"), "2026-12-05");
+assert.equal(estado.consultas.at(-1).searchParams.get("end_date"), "2026-12-05");
+assert.equal(estado.consultas.at(-1).searchParams.get("timezone"), "America/Sao_Paulo");
+assert.ok(estado.instrucoes.at(-1).includes('"tipo_resultado":"historico_vento"'));
+assert.ok(!estado.instrucoes.at(-1).includes('"velocidadeVento":18'));
+resposta = await responder("E anteontem às 15h?", { chatMemory: resposta.result.resolvedIntent });
+assert.match(resposta.answer, /04\/12\/2026 às 15h.*34 km.h.*52 km.h/);
+assert.match((await responder("E a rajada?", { chatMemory: resposta.result.resolvedIntent })).answer, /04\/12\/2026 às 15h.*14h–15h/);
+for (const pergunta of ["Quanto ventou há 3 dias?", "Vento três dias atrás?", "Qual foi a maior rajada no dia 3?", "Vento em 03/12?", "Vento no dia 3 de dezembro de 2026?"]) {
+    assert.equal((await responder(pergunta)).result.periodo.data, "2026-12-03", pergunta);
+}
+for (const pergunta of ["Vento em 06/12/2025?", "Vento em 2025-12-06?", "Vento na data selecionada?"]) {
+    resposta = await responder(pergunta, { selectedDate: "06-12-2025" });
+    assert.equal(resposta.result.periodo.data, "2025-12-06");
+    assert.equal(estado.consultas.at(-1).pathname, "/arquivo");
+    assert.equal(resposta.result.vento.maximaDiaria, 34);
+}
+resposta = await responder("Vento nas últimas 48h?");
+assert.equal(resposta.result.vento.velocidades, 48);
+assert.equal(resposta.result.vento.horarios.at(-1), "2026-12-06 10:00");
+assert.equal(resposta.result.vento.horarios[0], "2026-12-04 11:00");
+assert.match((await responder("Vento nos últimos 93 dias?")).answer, /92 dias/);
+assert.match((await responder("Vento em 31/02/2026?")).answer, /data válida/);
+assert.match((await responder("Vento em 01/01/1939?")).answer, /1940/);
+estado.semHistorico = true;
+assert.match((await responder("Vento ontem?")).answer, /não retornou dados/);
+estado.semHistorico = false;
+estado.erroHistorico = true;
+assert.match((await responder("Vento ontem?")).answer, /Não consegui consultar o histórico/);
+estado.erroHistorico = false;
 assert.equal(estado.instrucoes.at(-1).includes("-23.12345"), false);
 estado.falharIa = false;
 estado.probabilidade = 70;

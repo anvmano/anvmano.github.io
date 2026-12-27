@@ -184,6 +184,26 @@
         return resposta.json();
     }
 
+    async function buscarHistoricoVento({ latitude, longitude, fusoHorario, inicio, fim, arquivo, chuva }) {
+        const url = new URL(arquivo ? configuracao().openMeteoArchiveUrl : configuracao().openMeteoForecastUrl);
+        const campos = ["wind_speed_10m", "wind_gusts_10m", "wind_direction_10m"];
+        // A reanálise não contém a probabilidade de chuva prevista na época.
+        if (chuva && !arquivo) campos.push("precipitation_probability", "precipitation");
+        const parametros = {
+            latitude, longitude, timezone: fusoHorario || "auto", timeformat: "unixtime",
+            start_date: inicio, end_date: fim, hourly: campos.join(","),
+            daily: "wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant",
+        };
+        for (const [campo, valor] of Object.entries(parametros)) url.searchParams.set(campo, valor);
+        const resposta = await fetch(url);
+        if (!resposta.ok) throw new Error("Não foi possível consultar o histórico de vento.");
+        const clima = normalizarTemposApi(await resposta.json());
+        return {
+            horas: montarPrevisaoCurtoPrazo(clima.hourly),
+            dia: montarPrevisaoQuinzeDias(clima.daily, 0).find(item => item.data === inicio),
+        };
+    }
+
     async function buscarQualidadeAr(latitude, longitude) {
         const url = new URL(configuracao().openMeteoAirQualityUrl);
         url.searchParams.set("latitude", latitude);
@@ -448,5 +468,6 @@
         pesquisarCidades,
         buscarPorCidade,
         buscarPorCoordenadas,
+        buscarHistoricoVento,
     };
 })();
