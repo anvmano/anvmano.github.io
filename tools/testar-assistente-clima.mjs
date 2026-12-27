@@ -4,7 +4,7 @@ import vm from "node:vm";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
-const instante = Date.parse("2026-12-06T13:00:00Z");
+let instante = Date.parse("2026-12-06T13:00:00Z");
 class DataTeste extends Date {
     constructor(...args) { super(...(args.length ? args : [instante])); }
     static now() { return instante; }
@@ -18,7 +18,7 @@ contexto.ClimateAIService = { async generateText(instrucao) {
     if (instrucao.includes("Schema obrigatório")) return "{}";
     estado.instrucoes.push(instrucao);
     if (estado.falharIa) throw new Error("IA offline");
-    return "Interpretação da API simulada.";
+    return estado.textoIa ?? "Interpretação da API simulada.";
 } };
 contexto.BrowserLocationService = { async obterLocalizacaoAtual() {
     estado.localizacoes++;
@@ -247,6 +247,34 @@ resposta = await responder("Vai chover amanhã?", { dadosClimaExterno: { origem 
 assert.equal(resposta.result.periodo.data, "2026-12-08");
 estado.fuso = "America/Sao_Paulo";
 
+// Reproduz a pergunta do celular. A classificação, a consulta e o texto final devem usar o dia 24.
+const instanteAnterior = instante;
+instante = Date.parse("2026-12-27T16:33:00Z");
+const perguntaCelular = "Qual a velocidade máxima do vento no dia a24/12/2026?";
+const localAutorizado = { dadosClimaExterno: { origem } };
+estado.textoIa = "A previsão contempla apenas o dia 27/12/2026, com máxima de 11,3 km/h.";
+resposta = await responder(perguntaCelular, localAutorizado);
+assert.equal(resposta.result.periodo.data, "2026-12-24");
+assert.equal(estado.consultas.at(-1).searchParams.get("start_date"), "2026-12-24");
+assert.equal(estado.consultas.at(-1).searchParams.get("end_date"), "2026-12-24");
+assert.ok(estado.instrucoes.at(-1).includes('"periodo":{"data":"2026-12-24"'));
+assert.match(resposta.answer, /24\/12\/2026.*máxima 34 km\/h.*15h/);
+assert.doesNotMatch(resposta.answer, /27\/12\/2026|11,3/);
+estado.textoIa = null;
+estado.falharIa = true;
+for (const data of ["a24/12/2026", "24/12/2026", "dia24/12/2026", "a24/12", "24 / 12 / 2026"]) {
+    const consulta = await responder("Qual a máxima do vento em " + data + "?", localAutorizado);
+    assert.equal(consulta.result.periodo.data, "2026-12-24", data);
+    assert.match(consulta.answer, /24\/12\/2026.*34 km\/h/);
+}
+for (const data of ["a024/12/2026", "24/12/26", "24/12/202", "24/13/2026", "24/12/2026 e 25/12/2026"]) {
+    const consulta = await responder("Qual a máxima do vento no dia " + data + "?", localAutorizado);
+    assert.equal(consulta.result.needsClarification, true, data);
+    assert.doesNotMatch(consulta.answer, /km\/h/);
+}
+instante = instanteAnterior;
+estado.falharIa = false;
+
 // Logout invalida inclusive consultas de localização em andamento e apaga as coordenadas.
 contexto.ClimateAssistant.weather.encerrarSessao();
 let concluirLocalizacao;
@@ -292,6 +320,7 @@ try {
         window.ClimateAIService = { async generateText(instrucao) {
             if (instrucao.includes("Schema obrigatório")) return "{}";
             window.ultimoContextoIa = JSON.parse(instrucao.split("\nDados: ")[1]);
+            if (window.ultimoContextoIa.tipo_resultado === "historico_vento") return "Só há dados para 06/12/2026.";
             return `Previsão interpretada: ${window.ultimoContextoIa.maiorProbabilidadeHoraria}% no intervalo consultado.`;
         } };
         document.getElementById("aiChat").hidden = false;
@@ -317,6 +346,11 @@ try {
     await pagina.locator("#aiChatSubmit").click();
     await pagina.getByText("Previsão interpretada: 20% no intervalo consultado.", { exact: true }).waitFor();
     assert.equal(await pagina.evaluate(() => window.ultimoContextoIa.periodo.data), "2026-12-07");
+    assert.equal(await pagina.evaluate(() => window.solicitacoesLocalizacao), 1);
+    await pagina.locator("#aiChatInput").fill("Qual a velocidade máxima do vento no dia a03/12/2026?");
+    await pagina.locator("#aiChatSubmit").click();
+    await pagina.getByText(/03\/12\/2026.*máxima 34 km\/h.*15h/).waitFor();
+    assert.equal(await pagina.evaluate(() => window.ultimoContextoIa.periodo.data), "2026-12-03");
     assert.equal(await pagina.evaluate(() => window.solicitacoesLocalizacao), 1);
     await pagina.evaluate(() => window.ClimateAssistant.ui.encerrarSessao());
     assert.equal(await pagina.locator(".ai-chat__location").count(), 0);

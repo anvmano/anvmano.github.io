@@ -149,7 +149,24 @@
         return { answer, result: { ...detalhes, needsClarification: true } };
     }
 
-    async function responderPergunta(pergunta, contexto, intencaoClassificada) {
+    function ajustarDatasDigitadas(pergunta) {
+        // Teclados móveis podem juntar a preposição ou a palavra "dia" ao número.
+        return pergunta
+            .replace(/(\d)\s*([/-])\s*(?=\d)/g, "$1$2")
+            .replace(/(^|\s)(dia|em|de|a|à)(?=\d{1,2}[/-]\d)/gi, "$1$2 ");
+    }
+
+    function mencionaOutroDia(resposta, data) {
+        const datas = resposta.matchAll(/\b(?:(\d{1,2})[/-](\d{1,2})[/-](\d{4})|(\d{4}-\d{2}-\d{2}))\b/g);
+        for (const [, dia, mes, ano, iso] of datas) {
+            const encontrada = iso || [ano, mes.padStart(2, "0"), dia.padStart(2, "0")].join("-");
+            if (encontrada !== data) return true;
+        }
+        return false;
+    }
+
+    async function responderPergunta(perguntaDigitada, contexto, intencaoClassificada) {
+        const pergunta = ajustarDatasDigitadas(perguntaDigitada);
         const geracao = geracaoSessao;
         const conferirSessao = () => {
             if (geracao !== geracaoSessao) throw new Error("Consulta climática encerrada com a sessão.");
@@ -307,6 +324,9 @@ Dados: ${JSON.stringify(dadosIa)}`;
             let answer;
             try {
                 answer = await window.ClimateAIService.generateText(instrucao);
+                if (diaPassado && mencionaOutroDia(answer, selecao.data)) {
+                    answer = respostaVento(resultado);
+                }
             } catch (erro) {
                 window.ClimateDiagnostics?.depurar("Previsão disponível; interpretação da IA não realizada.", { codigo: erro?.code || "ai/unknown" });
                 answer = formatarRespostaLocal(resultado, horasConsultadas, esperado);
@@ -331,26 +351,30 @@ Dados: ${JSON.stringify(dadosIa)}`;
     }
 
     function selecionarPeriodo(pergunta, contexto, intencao, hoje, pedido) {
+        const texto = normalizar(pergunta);
+        const datasNumericas = texto.match(/\d+(?:[/-]\d+)+/g) || [];
+        if (datasNumericas.length > 1) return { erro: "Consulte um dia por vez para analisar todas as condições meteorológicas por hora." };
+        // A data inteira precisa ser válida para não interpretar um fragmento como dia/mês.
+        const numerica = texto.match(/\b(?:(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?|(\d{4}-\d{2}-\d{2}))\b/);
+        if (datasNumericas.length && numerica?.[0] !== datasNumericas[0]) {
+            return { erro: "Não consegui identificar a data. Informe o dia, mês e ano no formato DD/MM/AAAA." };
+        }
         if (pedido?.manter) {
             const { weatherDate, hour, hourRange } = contexto.chatMemory;
             return { data: weatherDate, hora: hour ?? null, faixa: hourRange || null };
         }
         if (pedido && pedido.modo !== "dia") return { data: hoje, hora: null, faixa: null };
-        const texto = normalizar(pergunta);
-        const datasExplicitas = [...texto.matchAll(/\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/g)];
-        if (datasExplicitas.length > 1) return { erro: "Consulte um dia por vez para analisar todas as condições meteorológicas por hora." };
         const atraso = pedido ? diasAtras(texto) : null;
-        const iso = pedido && texto.match(/\b\d{4}-\d{2}-\d{2}\b/);
-        const curta = pedido && texto.match(/\b(\d{1,2})[/-](\d{1,2})\b/);
+        const curta = numerica && !numerica[3] && !numerica[4] ? numerica : null;
         const porExtenso = pedido && texto.match(/\b(\d{1,2})\s+de\s+([a-z]+)(?:\s+de\s+(\d{4}))?\b/);
         const diaAvulso = pedido && texto.match(/\bdia\s+(\d{1,2})\b/);
         const relativa = /\b(?:hoje|hj|amanha|ontem|anteontem|antiontem)\b/.test(texto);
         let data;
-        if (datasExplicitas.length) {
-            const [, dia, mes, ano] = datasExplicitas[0];
+        if (numerica?.[3]) {
+            const [, dia, mes, ano] = numerica;
             data = `${ano}-${mes.padStart(2, "0")}-${dia.padStart(2, "0")}`;
-        } else if (iso) {
-            data = iso[0];
+        } else if (numerica?.[4]) {
+            data = numerica[4];
         } else if (curta || porExtenso || diaAvulso) {
             const dia = (curta || porExtenso || diaAvulso)[1].padStart(2, "0");
             const mesTexto = porExtenso && espacoNomes.intent.obterIndiceMesMencionadoPergunta(porExtenso[2]);
