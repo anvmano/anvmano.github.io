@@ -2,13 +2,13 @@
 
 ## Objetivo
 
-Quem pesquisa por CEP, cidade ou localização deve conseguir responder de imediato quanto está ventando, de onde vem o vento e se está ficando mais forte. Ao expandir o card, a pessoa poderá comparar as últimas 24 horas com as próximas 12 e consultar a previsão diária.
+O card fechado mostra a velocidade, a intensidade, a origem e as rajadas. Ao expandir o card, a pessoa pode acompanhar a tendência, comparar as últimas 24 horas com as próximas 12 e consultar a previsão diária.
 
 O escopo inclui o painel público, a aba Estação no modo privado e as respostas sobre vento na assistente climática existente. Preservar as permissões de acesso, o Firebase, os sensores da estação e as demais consultas da assistente. Identificar no painel os valores como estimativas da Open-Meteo a 10 m de altura.
 
 ## Integração nos dois painéis
 
-O componente compartilhado em `scripts/views/vento-view.js` usa os cálculos de `scripts/data/vento.js` e a janela horária de `scripts/data/data-utils.js`. O gráfico é criado na primeira expansão. O cabeçalho mostra a hora local da consulta e a estimativa da Open-Meteo a 10 m. Os limites inclusivos em km/h seguem a [tabela Beaufort do governo canadense](https://www.canada.ca/en/environment-climate-change/services/general-marine-weather-information/understanding-forecasts/beaufort-wind-scale-table.html), com a última classe aberta a partir de 118 km/h.
+O componente compartilhado em `scripts/views/vento-view.js` usa os cálculos de `scripts/data/vento.js` e a janela horária de `scripts/data/data-utils.js`. O gráfico é criado na primeira expansão. A seção **Detalhes** mostra a hora local da consulta e a fonte da estimativa a 10 m. Os limites inclusivos em km/h seguem a [tabela Beaufort do governo canadense](https://www.canada.ca/en/environment-climate-change/services/general-marine-weather-information/understanding-forecasts/beaufort-wind-scale-table.html), com a última classe aberta a partir de 118 km/h.
 
 - [x] Exibir o mesmo card expansível em `#publicWind` e `#stationWind`, incluindo a previsão de vento de 15 dias.
 - [x] Na Estação, usar a localização autorizada ou as coordenadas informadas na consulta de clima externo. A data selecionada também controla o vento na aba Estação.
@@ -21,9 +21,11 @@ O componente compartilhado em `scripts/views/vento-view.js` usa os cálculos de 
 - [x] Mapear `direcaoVento` em `climaAtual` e `montarPrevisaoCurtoPrazo`. Incluir `velocidadeVento`, `rajadaVento` e `direcaoVento` em `seriesHorarias`, alinhados com `horarios`. Preservar nulos e zeros.
 - [x] Criar funções puras em `scripts/data/vento.js`, carregadas em `index.html` antes da view pública. Converter graus em 16 setores de 22,5° centrados nos pontos cardeais e intermediários. Normalizar 360° para 0°. Usar N, NNE, NE, ENE, E, ESE, SE, SSE, S, SSO, SO, OSO, O, ONO, NO e NNO.
 - [x] Classificar a velocidade pela escala Beaufort de 0 a 12. Documentar a referência e os limites em uma única tabela, testar as fronteiras e indicar que a classificação é aproximada para valores instantâneos. Usar a velocidade do vento, nunca a rajada.
-- [x] Inserir o card em `scripts/views/public-weather-view.js` e `scripts/views/estacao-view.js` e aplicar os estilos em `styles/public-weather.css`. Destacar velocidade em km/h, bússola apontando para a origem, direção por extenso e em graus, rajada e Beaufort. Exibir a tendência somente quando houver histórico suficiente.
+- [x] Inserir o card em `scripts/views/public-weather-view.js` e `scripts/views/estacao-view.js` e aplicar os estilos em `styles/public-weather.css`. Destacar a velocidade em km/h, a intensidade, a origem por extenso e as rajadas. Em datas anteriores, exibir a data, a velocidade média, a direção predominante e a maior rajada do dia. Em **Detalhes**, mostrar a bússola apontando para a origem, os graus e a força Beaufort. Exibir a tendência somente no modo atual com histórico suficiente.
 
-**Aceite** — Com 45°, ler “Vento de nordeste · 45°”. Com 0° e vento presente, indicar norte. Em calmaria, ocultar a seta e escrever “Calmaria”. Se a direção faltar, manter velocidade e rajada disponíveis. Garantir texto equivalente à bússola e respeitar a preferência de movimento reduzido.
+Os rótulos do resumo agrupam as forças Beaufort para facilitar a leitura. A força 0 indica “Calmaria”, 1 a 3 indicam “Fraco”, 4 e 5 indicam “Moderado”, 6 e 7 indicam “Forte” e 8 a 12 indicam “Muito forte”. Para datas anteriores, o rótulo usa a média dos horários disponíveis. Sem velocidade, omitir a classificação.
+
+**Aceite** — Com 45°, ler “Vindo de nordeste” com uma seta no sentido do fluxo (↙) e “Vento de nordeste · 45°” nos detalhes. Com 0° e vento presente, indicar norte. Em calmaria, ocultar a seta e escrever “Calmaria”. Se a direção faltar, manter velocidade e rajada disponíveis. Garantir texto equivalente à bússola e respeitar a preferência de movimento reduzido.
 
 ## Entrega 2 — Estatísticas e gráfico
 

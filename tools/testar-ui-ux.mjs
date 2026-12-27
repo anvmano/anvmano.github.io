@@ -269,8 +269,24 @@ async function testarContextoTabelas() {
 
 async function verificarVento(page, seletor, width) {
     const painel = page.locator(seletor + " .wind-panel");
-    assert.match(await painel.locator(":scope > summary").innerText(), /Vento de nordeste · 45°/);
-    await painel.locator(":scope > summary").press("Enter");
+    const cabecalho = painel.locator(":scope > summary");
+    const texto = await cabecalho.innerText();
+    assert.match(texto, /Vento agora/i);
+    assert.match(texto, seletor === "#publicWind" ? /8 km\/h/ : /18 km\/h/);
+    assert.match(texto, /Fraco/);
+    assert.match(texto, /Vindo de nordeste/);
+    assert.match(texto, seletor === "#publicWind" ? /Rajadas de até 21 km\/h/ : /Rajadas de até 30 km\/h/);
+    assert.doesNotMatch(texto, /°|Beaufort|Open-Meteo|3h/);
+    assert.equal(await painel.locator(".wind-info").isVisible(), false);
+    if ([390, 1440].includes(width)) {
+        await painel.screenshot({ style: ".app-header, .tab-toolbar { visibility: hidden !important; }", path: `ui-ux-evidence/vento/resumo-${seletor.slice(1)}-${width}.png` });
+    }
+    await cabecalho.press("Enter");
+    const info = await painel.locator(".wind-info").innerText();
+    assert.match(info, /Vento de nordeste · 45°/);
+    assert.match(info, /Beaufort ≈/);
+    assert.match(info, /em 3h/);
+    assert.match(info, /Open-Meteo a 10 m/);
     await page.waitForFunction(sel => window.Chart.getChart(document.querySelector(sel + " canvas"))?.width > 0, seletor);
     assert.equal(await painel.locator("canvas").evaluate(el => window.Chart.getChart(el).data.datasets.length), 2);
     assert.match(await painel.innerText(), /24 de 24 horários/);
@@ -623,11 +639,18 @@ async function verificarSeletorVento(page, width) {
     await page.locator("#selectedDate").fill(anterior(3));
     await page.waitForFunction(() => window.instanciasTeste.plotWind?.data.labels.length === 24);
     const texto = await painel.innerText();
-    assert.match(texto, /Vento médio/);
+    const cabecalho = await painel.locator(".wind-panel > summary").innerText();
+    assert.match(cabecalho, /Vento médio/i);
+    assert.ok(cabecalho.includes(anterior(3).split("-").reverse().join("/")));
+    assert.match(cabecalho, /12,5 km\/h/);
+    assert.match(cabecalho, /Fraco/);
+    assert.match(cabecalho, /Rajadas de até 42 km\/h/);
+    assert.doesNotMatch(cabecalho, /°|Beaufort|Open-Meteo|Máxima/);
+    assert.match(texto, /Beaufort pela média ≈ 3/);
     assert.match(texto, /12,5 km\/h/);
     assert.match(texto, /24 km\/h às 23h/);
     assert.match(texto, /42 km\/h · 06h–07h/);
-    assert.doesNotMatch(texto, /Vento agora|Previsão|Últimas 24 horas|99 km\/h/);
+    assert.doesNotMatch(texto, /Vento agora|Previsão|Últimas 24 horas|99 km\/h|em 3h/i);
     assert.equal(await painel.locator(".wind-rose").count(), 1);
     assert.equal(await painel.locator(".wind-days").count(), 0);
     assert.deepEqual(await page.evaluate(() => {

@@ -104,31 +104,61 @@
         return grafico;
     }
 
-    function cabecalhoHistorico(resumo, dia, data) {
-        const direcao = vento.direcao(dia?.direcaoVentoDominante);
-        const calmaria = Number.isFinite(dia?.velocidadeVentoMaxima)
-            ? vento.beaufort(dia.velocidadeVentoMaxima) === 0
-            : resumo.velocidades > 0 && resumo.calmarias === resumo.velocidades;
-        const origemDia = calmaria ? "Calmaria" : direcao ? `De ${direcao.nome} · ${direcao.graus}°`
-            : resumo.predominantes.length ? `De ${resumo.predominantes.join(" e ")}` : "Direção indisponível";
-        const forca = vento.beaufort(resumo.media);
-        return `${bussola({ velocidadeVento: calmaria ? 0 : null, direcaoVento: direcao?.graus })}
-            <span>Vento médio<strong>${velocidade(resumo.media)}</strong>${origemDia}</span>
-            <span>Máxima · ${velocidade(dia?.velocidadeVentoMaxima ?? resumo.maxima?.valor)}
-                <span>Maior rajada · ${velocidade(dia?.rajadaVentoMaxima ?? resumo.rajada?.valor)}</span>
-                ${forca === null ? "" : `<span>Beaufort pela média ≈ ${forca}</span>`}</span>
-            <span>Histórico · ${data}<span>00h–23h · hora local</span><span>Estimativa Open-Meteo a 10 m</span></span>`;
+    function intensidade(forca) {
+        if (forca === null) return "";
+        const nome = forca === 0 ? "Calmaria" : forca <= 3 ? "Fraco" : forca <= 5 ? "Moderado" : forca <= 7 ? "Forte" : "Muito forte";
+        const cor = forca <= 3 ? "leve" : forca <= 5 ? "moderado" : "forte";
+        return `<span class="wind-level wind-level--${cor}">${nome}</span>`;
     }
 
-    function cabecalhoAtual(dados, resumo) {
+    function direcaoResumida(setor, resumo) {
+        if (!setor) {
+            if (!resumo?.predominantes.length) return "Direção indisponível";
+            if (resumo.predominantes.length > 1) return "Direção variável";
+            const indice = resumo.setores.findIndex(s => s.sigla === resumo.predominantes[0]);
+            setor = vento.direcao(indice * 22.5);
+        }
+        const de = ["norte", "sul", "leste", "oeste"].includes(setor.nome) ? "do" : "de";
+        return `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path transform="rotate(${setor.graus} 12 12)" d="M12 3v18m-7-7 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>Vindo ${de} ${setor.nome}`;
+    }
+
+    function cabecalho(dados, resumo, data) {
         const atual = dados.climaAtual;
-        const delta = resumo.tendencia?.diferenca;
+        const dia = dados.dia;
+        const valor = data ? resumo.media : atual.velocidadeVento;
+        const rajada = data ? dia?.rajadaVentoMaxima ?? resumo.rajada?.valor : atual.rajadaVento;
+        const graus = data ? dia?.direcaoVentoDominante : atual.direcaoVento;
+        const forca = vento.beaufort(valor);
+        const setor = vento.direcao(graus);
+        const direcao = forca === 0 ? "" : direcaoResumida(setor, data ? resumo : null);
+        return `<summary>
+            <span class="wind-title">${data ? "Vento médio · " + data : "Vento agora"}</span>
+            <span class="wind-reading"><strong>${velocidade(valor)}</strong>${intensidade(forca)}</span>
+            <span class="wind-conditions">
+                ${direcao ? `<span>${direcao}</span>` : ""}
+                <span>${Number.isFinite(rajada) ? "Rajadas de até " + velocidade(rajada) : "Rajadas indisponíveis"}</span>
+            </span>
+            <span class="wind-action">Detalhes</span>
+        </summary>`;
+    }
+
+    function detalhes(dados, resumo, data) {
+        const atual = data ? { velocidadeVento: dados.dia?.velocidadeVentoMaxima ?? resumo.maxima?.valor,
+            direcaoVento: dados.dia?.direcaoVentoDominante } : dados.climaAtual;
+        const forca = vento.beaufort(data ? resumo.media : atual.velocidadeVento);
+        const delta = data ? null : resumo.tendencia?.diferenca;
         const tendencia = delta == null ? "" : `<span>${Math.abs(delta) < 1 ? "Estável" : delta > 0 ? "Aumentou" : "Diminuiu"} · ${delta > 0 ? "+" : ""}${velocidade(delta)} em 3h</span>`;
-        const data = new Date(dados.atualizadoEm).toLocaleString("pt-BR", { timeZone: dados.fusoHorario, dateStyle: "short", timeStyle: "short" });
-        return `${bussola(atual)}
-            <span>Vento agora<strong>${velocidade(atual.velocidadeVento)}</strong>${origem(atual)}</span>
-            <span>Rajadas · ${velocidade(atual.rajadaVento)}<span>Beaufort ${Number.isFinite(atual.velocidadeVento) ? "≈ " + vento.beaufort(atual.velocidadeVento) : "indisponível"}</span>${tendencia}</span>
-            <span>Estimativa Open-Meteo a 10 m<span>${data} · hora local</span></span>`;
+        const periodo = data ? `Histórico · ${data} · 00h–23h`
+            : new Date(dados.atualizadoEm).toLocaleString("pt-BR", { timeZone: dados.fusoHorario, dateStyle: "short", timeStyle: "short" });
+        const direcao = data && !vento.direcao(atual.direcaoVento) && resumo.predominantes.length
+            ? "Setores mais frequentes · " + resumo.predominantes.join(", ") : origem(atual);
+        return `<div class="wind-info">${bussola(atual)}
+            <div><strong>${direcao}</strong>
+                <span>Beaufort${data ? " pela média" : ""} ${forca === null ? "indisponível" : "≈ " + forca}</span>${tendencia}</div>
+            <div>Estimativa Open-Meteo a 10 m<span>${periodo} · hora local</span></div>
+        </div>`;
     }
 
     function renderizar(raiz, dados, graficos, grupo, janela, aberto = false) {
@@ -152,10 +182,10 @@
         const temSerie = pontos.some(p => Number.isFinite(p.velocidadeVento) || Number.isFinite(p.rajadaVento));
         const periodo = data ? `em ${data}, de 00h a 23h` : "nas últimas 24 e próximas 12 horas";
         raiz.innerHTML = `<details class="wind-panel">
-            <summary>${data ? cabecalhoHistorico(resumo, dados.dia, data) : cabecalhoAtual(dados, resumo)}
-                <span class="wind-action">Detalhes</span>
-            </summary>
-            <div class="wind-content">${estatisticas(resumo, dados.fusoHorario, data, dados.dia)}
+            ${cabecalho(dados, resumo, data)}
+            <div class="wind-content">
+                ${detalhes(dados, resumo, data)}
+                ${estatisticas(resumo, dados.fusoHorario, data, dados.dia)}
                 ${temSerie ? `<div class="chart-card chart-card--wide"><span class="chart-label">Vento e rajadas · km/h</span>
                     <canvas class="plot" id="${id}" role="img" aria-label="Vento e rajadas ${periodo}"></canvas></div>
                     <p>${data ? `${data} · 00h–23h · hora local` : "Linha contínua · últimas 24h &nbsp; Linha tracejada · previsão de 12h"}</p>` : "<p>Gráfico horário indisponível</p>"}

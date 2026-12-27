@@ -86,9 +86,30 @@ test("modo público persiste só o resultado permitido e o restaura após recarr
     await iniciarModoPublico(pagina, null);
     await pagina.locator(".public-location").waitFor();
     assert.match(await pagina.locator("#publicResults").innerText(), /24[.,]5/);
-    assert.match(await pagina.locator("#publicWind").innerText(), /Vento de norte · 0°/);
+    assert.match(await pagina.locator("#publicWind summary").first().innerText(), /Vindo do norte/);
     assert.match(await pagina.locator("#publicSearchStatus").textContent(), /sessão restaurada/);
     assert.deepEqual(await pagina.evaluate(() => window.chamadasClima), []);
+});
+
+test("vento classifica a velocidade sem confundir rajadas, calmaria e dados ausentes", async t => {
+    const pagina = await preparar(t);
+    await iniciarModoPublico(pagina, dados);
+    const resultados = await pagina.evaluate(base => {
+        const raiz = document.createElement("div");
+        return [0, 1, 19.9, 20, 38.9, 39, 61.9, 62, null].map(velocidadeVento => {
+            const climaAtual = { velocidadeVento, rajadaVento: 80, direcaoVento: velocidadeVento === null ? null : 0 };
+            window.VentoView.renderizar(raiz, { ...base, climaAtual }, {}, "publico", { horarios: [] });
+            const resumo = raiz.querySelector("summary");
+            return { nivel: resumo.querySelector(".wind-level")?.textContent ?? null,
+                texto: resumo.textContent, seta: Boolean(resumo.querySelector("svg")) };
+        });
+    }, dados);
+    assert.deepEqual(resultados.map(r => r.nivel), ["Calmaria", "Fraco", "Fraco", "Moderado", "Moderado", "Forte", "Forte", "Muito forte", null]);
+    assert.equal(resultados[0].seta, false);
+    assert.doesNotMatch(resultados[0].texto, /Vindo|Direção/);
+    assert.equal(resultados[1].seta, true);
+    assert.equal(resultados.at(-1).seta, false);
+    assert.match(resultados.at(-1).texto, /Indisponível.*Direção indisponível.*Rajadas de até 80 km\/h/s);
 });
 
 test("regressão: AQI externo ausente aparece indisponível também no cabeçalho", async t => {
@@ -135,7 +156,7 @@ for (const [nome, cidades] of [
         }
         await pagina.locator(".public-location").waitFor();
         assert.match(await pagina.locator(".public-location").innerText(), /São Carlos - SP/);
-        assert.match(await pagina.locator("#publicWind").innerText(), /Vento de norte · 0°/);
+        assert.match(await pagina.locator("#publicWind summary").first().innerText(), /Vindo do norte/);
         assert.equal(await lista.isVisible(), false);
         assert.deepEqual(await pagina.evaluate(() => window.chamadasClima), ["São Carlos - SP"]);
     });
