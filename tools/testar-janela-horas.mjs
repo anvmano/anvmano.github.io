@@ -30,6 +30,20 @@ function dataFirebase(data) {
 }
 
 const agora = new Date(2026, 7, 15, 12, 30);
+const { filtrarDadosGrafico } = contexto.window.ClimateData;
+const leituras = {
+    "13-08-2026": { "23-59": {} },
+    "14-08-2026": { "00-00": {}, "12-30": {}, "23-59": {} },
+    "15-08-2026": { "00-00": {}, "12-30": {}, "12-31": {} },
+};
+const historico = filtrarDadosGrafico(leituras, "14-08-2026", agora);
+assert.deepEqual(Object.keys(historico), ["14-08-2026"]);
+assert.deepEqual(Object.keys(historico["14-08-2026"]), ["00-00", "12-30", "23-59"]);
+assert.deepEqual(Object.keys(filtrarDadosGrafico(leituras, "12-08-2026", agora)), []);
+const hoje = filtrarDadosGrafico(leituras, "15-08-2026", agora);
+assert.deepEqual(Object.keys(hoje["14-08-2026"]), ["12-30", "23-59"]);
+assert.deepEqual(Object.keys(hoje["15-08-2026"]), ["00-00", "12-30"]);
+
 const fixture = {};
 for (let atraso = 179; atraso >= 0; atraso--) {
     const data = new Date(2026, 7, 15 - atraso);

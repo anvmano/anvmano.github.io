@@ -76,6 +76,14 @@
         return filtrado;
     }
 
+    function filtrarDadosGrafico(dados, dataSelecionada, agora = new Date()) {
+        const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
+        if (dataSelecionada && interpretarDataFirebase(dataSelecionada) < inicioHoje) {
+            return filtrarDadosPorDias(dados, 1, dataSelecionada);
+        }
+        return filtrarDadosPorJanelaHoras(dados, dataSelecionada, 24, agora);
+    }
+
     function obterJanelaHoras(dataSelecionada, horas = 24, dataReferenciaAtual = new Date()) {
         const partesDataSelecionada = interpretarPartesDataFirebase(dataSelecionada || dataAtual());
         if (!partesDataSelecionada) return null;
@@ -310,6 +318,7 @@
         parseFirebaseDateTime: interpretarDataHoraFirebase,
         isValidPastReading: leituraNoPassadoValido,
         filterDataByDays: filtrarDadosPorDias,
+        filtrarDadosGrafico,
         filterDataByRollingHours: filtrarDadosPorJanelaHoras,
         getRollingWindow: obterJanelaHoras,
         convertInputDateToFirebase: converterDataEntradaParaFirebase,

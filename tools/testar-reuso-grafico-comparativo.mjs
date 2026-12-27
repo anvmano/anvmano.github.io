@@ -41,7 +41,7 @@ const contexto = {
     },
     ClimateCharts: { mergeDeep: (_padroes, opcoes) => opcoes },
     ClimateData: {
-        filterDataByRollingHours: dados => dados,
+        filtrarDadosGrafico: dados => dados,
         parseFirebaseDate: data => {
             const [dia, mes, ano] = data.split("-").map(Number);
             return new Date(ano, mes - 1, dia);

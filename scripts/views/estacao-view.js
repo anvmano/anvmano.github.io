@@ -653,7 +653,7 @@
     }
 
     function extrairPontosSerie(dados, dataSelecionada, campo) {
-        const filtrado = ClimateData.filterDataByRollingHours(dados || {}, dataSelecionada, 24);
+        const filtrado = ClimateData.filtrarDadosGrafico(dados || {}, dataSelecionada);
         const pontosPorChave = new Map();
 
         for (const dataFirebase of Object.keys(filtrado).sort((a, b) => ClimateData.parseFirebaseDate(a) - ClimateData.parseFirebaseDate(b))) {

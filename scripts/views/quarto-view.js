@@ -19,7 +19,7 @@
 
     function renderizar({ data: dados, dadosOutroAmbiente, selectedDate: dataSelecionada, createChart: criarGrafico, colors: cores, ui: interfaceUsuario }) {
         const dadosFiltrados = ClimateData.filterDataByDays(dados, 2, dataSelecionada);
-        const dadosGrafico = ClimateData.filterDataByRollingHours(dados, dataSelecionada, 24);
+        const dadosGrafico = ClimateData.filtrarDadosGrafico(dados, dataSelecionada);
         ClimateAnalytics.renderStats("quarto", dadosFiltrados, dataSelecionada);
         ClimateAnalytics.renderAdvancedClimateViews(dados, dataSelecionada, {
             dadosOutroAmbiente, campoOutroAmbiente: campos.livingRoom.temperature,
