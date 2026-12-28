@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <link href="style.css?v=20261227-9" rel="stylesheet" />
+    <link href="style.css?v=20261227-10" rel="stylesheet" />
     <link rel="preload" href="styles/chat.css?v=20260922-5" as="style" onload="this.onload=null;this.rel='stylesheet'" />
     <noscript><link href="styles/chat.css?v=20260922-5" rel="stylesheet" /></noscript>
 </head>
@@ -414,26 +414,44 @@
                 <p id="mapaCarregando" role="status">Preparando mapa do Brasil…</p>
                 <button id="mapaRepetir" class="toolbar-button" type="button" hidden>Tentar novamente</button>
                 <section class="mapa" id="mapaPainel" aria-label="Clima do Brasil" hidden>
-                    <form class="mapa-busca" id="mapaBusca">
-                        <input type="search" aria-label="Município e UF" placeholder="Buscar município ou UF" list="mapaSugestoes" id="mapaCidade" autocomplete="off" required />
-                        <datalist id="mapaSugestoes"></datalist>
-                        <button>Consultar</button>
-                        <button type="button" id="mapaBrasil">Ver Brasil</button>
-                    </form>
-                    <span id="mapaAviso" role="status"></span>
-                    <div class="mapa-controles">
+                    <div class="mapa-ferramentas">
+                        <form class="mapa-busca" id="mapaBusca">
+                            <label for="mapaCidade">Município</label>
+                            <div>
+                                <input type="search" placeholder="Buscar município" list="mapaSugestoes" id="mapaCidade" autocomplete="off" aria-describedby="mapaAviso" required />
+                                <datalist id="mapaSugestoes"></datalist>
+                                <button type="submit" aria-label="Consultar município">
+                                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/></svg>
+                                </button>
+                            </div>
+                        </form>
                         <label>Período<select id="mapaPeriodo"><option value="agora">Agora</option><option value="hora">Por hora</option><option value="dia">Até 15 dias</option></select></label>
-                        <label id="mapaJanela" hidden>Horário<select id="mapaInstante"></select></label>
                         <label>Camada<select id="mapaCamada"></select></label>
-                        <button type="button" id="mapaAtualizar">Atualizar pendentes</button>
+                        <div id="mapaJanela" hidden>
+                            <label for="mapaInstante" id="mapaFuso">Horário de Brasília</label>
+                            <div>
+                                <button id="mapaAnterior" type="button" aria-label="Horário anterior">‹</button>
+                                <select id="mapaInstante"></select>
+                                <button id="mapaProximo" type="button" aria-label="Próximo horário">›</button>
+                            </div>
+                        </div>
                     </div>
-                    <div id="mapaLegenda"></div>
+                    <p id="mapaAviso" role="status"></p>
+                    <div class="mapa-info">
+                        <div id="mapaLegenda"></div>
+                        <span id="mapaEstado" role="status"></span>
+                        <button type="button" id="mapaAtualizar" disabled>Atualizar</button>
+                    </div>
                     <div class="mapa-grade">
-                        <div id="mapaBase" aria-label="Mapa interativo do Brasil"></div>
+                        <div class="mapa-territorio">
+                            <div id="mapaBase" aria-label="Mapa interativo do Brasil"></div>
+                            <button type="button" id="mapaBrasil" aria-label="Voltar à visão do Brasil">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/><circle cx="12" cy="12" r="3"/></svg>Ver Brasil
+                            </button>
+                        </div>
                         <aside id="mapaDetalhe" aria-label="Detalhes do município"></aside>
                     </div>
                     <div class="mapa-rodape">
-                        <span id="mapaEstado" role="status"></span>
                         <span>Estimativas · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Ar via CAMS · Malha IBGE 2022 · <a href="https://github.com/kelvins/municipios-brasileiros" target="_blank" rel="noopener">Municípios</a></span>
                     </div>
                 </section>
@@ -486,7 +504,7 @@
     </script>
 
     <script defer src="scripts/config.js?v=20261227-9"></script>
-    <script defer src="scripts/runtime-loader.js?v=20261227-9"></script>
+    <script defer src="scripts/runtime-loader.js?v=20261227-10"></script>
     <script defer src="scripts/schemas/contracts.js?v=20260922-3"></script>
     <script defer src="scripts/data/data-utils.js?v=20261227-1"></script>
     <script defer src="scripts/data/data-quality.js?v=20261023-3"></script>
@@ -513,10 +531,10 @@
     <script defer src="scripts/views/solar-view.js?v=20261213-1"></script>
     <script defer src="scripts/views/solar-map.js?v=20261213-1"></script>
     <script defer src="scripts/data/vento.js?v=20261227-1"></script>
-    <script defer src="scripts/views/vento-view.js?v=20261227-6"></script>
+    <script defer src="scripts/views/vento-view.js?v=20261227-10"></script>
     <script defer src="scripts/views/estacao-view.js?v=20261227-6"></script>
-    <script defer src="scripts/views/public-weather-view.js?v=20261227-7"></script>
-    <script defer src="scripts/main.js?v=20261227-9"></script>
+    <script defer src="scripts/views/public-weather-view.js?v=20261227-10"></script>
+    <script defer src="scripts/main.js?v=20261227-10"></script>
 </body>
 
 </html>

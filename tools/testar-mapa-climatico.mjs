@@ -41,12 +41,12 @@ function dados(i) {
         precipitation_probability: 22,
         showers: 0,
     };
-    const serie = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, [v]]));
+    const serie = Object.fromEntries(Object.entries(base).map(([k, v]) => [k, [v, v]]));
     return {
         location_id: i,
         timezone: "America/Sao_Paulo",
         current: { time: agora, ...base },
-        hourly: { time: [agora], ...serie },
+        hourly: { time: [agora, agora + 3600], ...serie },
         daily: {
             time: [agora],
             sunrise: [agora - 3600],
@@ -123,13 +123,27 @@ try {
     assert.deepEqual(problemas, []);
     for (const width of [1440, 768, 390, 320]) {
         await page.setViewportSize({ width, height: 950 });
+        await page.evaluate(() => window.scrollTo(0, 0));
         await page.waitForTimeout(350);
         await foto(width);
-        assert.equal(await page.locator(".mapa-pino").count(), 27, "Capitais em " + width);
-        assert.ok(
-            await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-            "Overflow em " + width
-        );
+        for (const camada of ["temperatura", "codigoTempo"]) {
+            await page.selectOption("#mapaCamada", camada);
+            assert.equal(await page.locator(".mapa-pino").count(), 27, "Capitais em " + width);
+            assert.ok(
+                await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+                "Overflow em " + width
+            );
+            assert.deepEqual(
+                await page
+                    .locator(".mapa-pino span")
+                    .evaluateAll((nomes) =>
+                        nomes.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent)
+                    ),
+                [],
+                "Siglas e nomes inteiros em " + width + " para " + camada
+            );
+        }
+        await page.selectOption("#mapaCamada", "temperatura");
         if (width === 390) {
             await page.locator('.mapa-pino[aria-label^="Manaus - AM"]').tap();
             await page.waitForSelector('#mapaDetalhe h2:text("Manaus")');
@@ -139,7 +153,24 @@ try {
         }
     }
     await page.setViewportSize({ width: 1440, height: 950 });
+    await page.locator(".mapa-cabeca button").click();
+    assert.equal(await page.locator(".mapa-lista button b").first().innerText(), "34 °C");
+    await page.locator(".mapa-lista button").first().click();
+    await page.keyboard.press("Escape");
+    assert.equal(
+        await page
+            .locator(".mapa-lista button")
+            .first()
+            .evaluate((b) => b === document.activeElement),
+        true
+    );
+    assert.equal(await page.inputValue("#mapaCidade"), "");
     await page.selectOption("#mapaPeriodo", "hora");
+    const horario = await page.inputValue("#mapaInstante");
+    await page.click("#mapaProximo");
+    assert.notEqual(await page.inputValue("#mapaInstante"), horario);
+    await page.click("#mapaAnterior");
+    assert.equal(await page.inputValue("#mapaInstante"), horario);
     await page.selectOption("#mapaCamada", "probabilidadeChuva");
     await page.click(".leaflet-control-zoom-in");
     await page.click(".leaflet-control-zoom-out");
@@ -150,6 +181,11 @@ try {
     await buscar("Goiânia");
     await page.waitForSelector('#mapaDetalhe h2:text("Goiânia")');
     await foto("goiania");
+    await page.click("#aiChatToggle");
+    await page.waitForSelector("#aiChatPanel");
+    assert.match(await page.innerText(".ai-chat__subtitle"), /Goiânia - GO/);
+    assert.match(await page.innerText("#aiChatShortcuts"), /Vento ontem/);
+    await page.keyboard.press("Escape");
     assert.equal(chamadas.length, 2);
     await page.locator('.mapa-pino[aria-label^="Anápolis - GO"]').click();
     await pronto();

@@ -874,15 +874,20 @@
 .wind-popover .wind-reading strong { font-size: 1.4rem; }
 .wind-popover p { color: var(--text-secondary); margin: 0; }
 .header-status .wind-popover { width: min(16rem, 100%); }
+.header-status > button[aria-expanded="true"] {
+    border-color: var(--accent);
+    box-shadow: inset 0 -2px var(--accent);
+}
 .chip-panel {
     cursor: pointer;
     position: absolute;
-    top: 0;
+    top: calc(100% + 8px);
     z-index: 120;
     width: min(20rem, 100%);
-    max-height: calc(100dvh - 1rem);
+    max-height: calc(100dvh - var(--header-h) - 20px);
     overflow: auto;
-    padding: .9rem;
+    overscroll-behavior: contain;
+    padding: 1rem;
     border: 1px solid var(--accent);
     border-radius: var(--radius-lg);
     background: var(--bg-card);
@@ -903,11 +908,12 @@
     font: 400 1.5rem var(--font);
     cursor: pointer;
 }
+.chip-close:hover { color: var(--accent); }
 .header-status button:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
 @media (prefers-reduced-motion: no-preference) {
     .chip-panel:not([hidden]) { animation: expandirChip .18s ease-out; }
     @keyframes expandirChip {
-        from { opacity: .4; transform: scale(.48); }
+        from { opacity: .4; transform: translateY(-4px); }
         to { opacity: 1; transform: scale(1); }
     }
 }

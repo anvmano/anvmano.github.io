@@ -293,7 +293,7 @@ async function verificarChips(page, privado, width) {
         await painel.waitFor();
         assert.equal(await page.locator(".chip-panel:visible").count(), 1);
         assert.equal(await botao.getAttribute("aria-expanded"), "true");
-        assert.ok(await painel.evaluate(el => el.offsetTop === 0 && el.scrollWidth <= el.clientWidth &&
+        assert.ok(await painel.evaluate(el => el.offsetTop >= el.offsetParent.clientHeight && el.scrollWidth <= el.clientWidth &&
             el.offsetLeft + el.offsetWidth <= el.offsetParent.clientWidth + 1));
         if (id === "wind") {
             assert.match(await painel.innerText(), /Vindo de nordeste/);
@@ -491,13 +491,22 @@ async function testarPublicoResponsivo() {
                 const dias = page.locator("#publicForecastMap [data-forecast-index]");
                 assert.equal(await dias.count(), 15);
                 assert.equal(await dias.locator("span").count(), 15 * 5);
-                assert.deepEqual(await dias.nth(4).locator("span").allTextContents(), ["30°", "19°", "52%", "34", "6.0"]);
-                assert.match(await dias.nth(4).getAttribute("aria-label"), /mínima 19.0°C.*rajadas de até 34 km\/h/);
+                assert.deepEqual(await dias.nth(4).locator("span").allTextContents(), ["30°", "19°", "52%", "34", "6,0"]);
+                assert.match(await dias.nth(4).getAttribute("aria-label"), /mínima 19,0°C.*rajadas de até 34 km\/h/);
                 for (const [indice, minima, rajada] of [[13, "0°", "0"], [14, "--", "--"]]) {
                     assert.equal(await dias.nth(indice).locator(".public-forecast-day__minimum").textContent(), minima);
                     assert.equal(await dias.nth(indice).locator(".public-forecast-day__gust").textContent(), rajada);
                 }
                 const mapa = page.locator("#publicForecastMap");
+                await dias.first().focus();
+                await page.keyboard.press("End");
+                assert.equal(await dias.last().getAttribute("aria-pressed"), "true");
+                await page.keyboard.press("ArrowLeft");
+                assert.equal(await dias.nth(13).getAttribute("aria-pressed"), "true");
+                await page.keyboard.press("Home");
+                await page.locator("#forecastProximo").click();
+                assert.equal(await dias.nth(1).getAttribute("aria-pressed"), "true");
+                await page.locator("#forecastAnterior").click();
                 assert.ok(await mapa.evaluate(el => {
                     const linhas = [...el.querySelectorAll(".public-forecast-map__labels > span")];
                     const celulas = [...el.querySelector(".public-forecast-day").children];
@@ -723,8 +732,8 @@ async function verificarSeletorVento(page, width) {
     assert.doesNotMatch(cabecalho, /°|Beaufort|Open-Meteo|Máxima/);
     assert.match(texto, /Beaufort pela média ≈ 3/);
     assert.match(texto, /12,5 km\/h/);
-    assert.match(texto, /24 km\/h às 23h/);
-    assert.match(texto, /42 km\/h · 06h–07h/);
+    assert.match(texto, /24 km\/h\s+às 23h/);
+    assert.match(texto, /42 km\/h\s+06h–07h/);
     assert.doesNotMatch(texto, /Vento agora|Previsão|Últimas 24 horas|99 km\/h|em 3h/i);
     assert.equal(await painel.locator(".wind-rose").count(), 0);
     assert.match(await page.locator("#windIndicator").getAttribute("aria-label"), /Vento médio.*12,5 km\/h/);

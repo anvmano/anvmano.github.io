@@ -55,8 +55,35 @@
         estaAberto ? fecharChat() : abrirChat();
     }
 
+    const perguntasMapa = [
+        ["Vento agora", "Como está o vento agora?"],
+        ["Rajadas hoje", "Qual a rajada máxima de vento hoje?"],
+        ["Vento ontem", "Qual foi a velocidade média do vento ontem?"],
+        ["Chuva amanhã", "Qual a chance de chuva amanhã?"],
+    ];
+
+    function atualizarAtalhos() {
+        const contexto = obterContexto?.();
+        const mapa = contexto?.activeTab === "Tab4";
+        const local = contexto?.dadosClimaExterno?.origem?.rotulo;
+        const subtitulo = elementos.panel.querySelector(".ai-chat__subtitle");
+        subtitulo.textContent = mapa
+            ? (local ? "Clima em " + local : "Selecione uma cidade no mapa ou use sua localização")
+            : "Dados da aba e data selecionadas";
+        elementos.input.placeholder = mapa ? "Ex. Qual foi a maior rajada ontem?" : "Ex. Temperatura média hoje";
+        elementos.quickActions.forEach((botao, indice) => {
+            botao.dataset.rotuloOriginal ??= botao.textContent;
+            botao.dataset.perguntaOriginal ??= botao.dataset.chatQuestion;
+            const [rotulo, pergunta] = mapa && perguntasMapa[indice]
+                ? perguntasMapa[indice] : [botao.dataset.rotuloOriginal, botao.dataset.perguntaOriginal];
+            botao.textContent = rotulo;
+            botao.dataset.chatQuestion = pergunta;
+        });
+    }
+
     function abrirChat() {
         if (estaAberto || !sessaoAtiva) return;
+        atualizarAtalhos();
         focoAnterior = document.activeElement;
         estaAberto = true;
         clearTimeout(temporizadorFechamento);

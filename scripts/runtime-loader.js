@@ -21,7 +21,7 @@
         "scripts/assistant/assistant-planner.js?v=20261209-1",
         "scripts/assistant/assistant-weather.js?v=20261227-3",
         "scripts/assistant/assistant-query.js?v=20261206-1",
-        "scripts/assistant/assistant-ui.js?v=20261227-1",
+        "scripts/assistant/assistant-ui.js?v=20261227-10",
     ];
 
     const MODULOS_RELATORIO = [

@@ -506,11 +506,17 @@
         return `
             <section class="public-forecast" aria-labelledby="publicForecastTitle">
                 <div class="public-forecast__header">
-                    <h2 id="publicForecastTitle">Previsão para os próximos 15 dias</h2>
-                    <span>A partir do 8º dia, a previsão possui maior incerteza</span>
+                    <div>
+                        <h2 id="publicForecastTitle">Previsão para os próximos 15 dias</h2>
+                        <span>A incerteza aumenta a partir do 8º dia.</span>
+                    </div>
+                    <div class="forecast-nav">
+                        <button type="button" id="forecastAnterior" aria-label="Dia anterior" aria-controls="publicForecastMap">‹</button>
+                        <button type="button" id="forecastProximo" aria-label="Próximo dia" aria-controls="publicForecastMap">›</button>
+                    </div>
                 </div>
                 <div class="public-forecast-map" id="publicForecastMap" role="group" aria-label="Resumo diário de temperaturas máxima e mínima, probabilidade de chuva, rajadas máximas e índice UV"></div>
-                <p id="publicWindDay" class="wind-day"></p>
+                <p id="publicWindDay" class="wind-day" aria-live="polite" aria-atomic="true"></p>
                 <div class="charts-grid public-forecast-charts" tabindex="0" aria-label="Gráficos da previsão de 15 dias; deslize horizontalmente para alternar no celular">
                     ${cardCanvas("publicChartForecastTemperature", "Temperatura mínima e máxima", "Temperaturas mínima e máxima previstas para 15 dias")}
                     ${cardCanvas("publicChartForecastRain", "Chuva", "Probabilidade e volume de chuva previstos para 15 dias")}
@@ -556,7 +562,7 @@
                     ].join(", ");
                     return `
                         <button class="public-forecast-day${indice >= 7 ? " public-forecast-day--extended" : ""}" type="button" data-forecast-index="${indice}" aria-label="${rotulo}">
-                            <strong>${formatarDataCurta(dia.data)}</strong>
+                            <strong><small>${diaSemana(dia.data)}</small>${formatarDataCurta(dia.data)}</strong>
                             <span class="public-forecast-day__temperature" style="--nivel: ${normalizarNivel(maxima, 18, 40)}">${formatarValor(maxima, "°", 0)}</span>
                             <span class="public-forecast-day__minimum" style="--nivel: ${normalizarNivel(minima, 0, 25)}">${formatarValor(minima, "°", 0)}</span>
                             <span class="public-forecast-day__rain" style="--nivel: ${normalizarNivel(chuva, 0, 100)}">${formatarValor(chuva, "%", 0)}</span>
@@ -757,7 +763,9 @@
     function adicionarInteracaoMapaPrevisao(opcoes) {
         const tratar = (evento, elementosAtivos, grafico) => {
             window.ClimateChartSync?.tratarInteracao(grafico, evento, elementosAtivos);
-            destacarDiaPrevisao(elementosAtivos?.[0]?.index ?? -1);
+            const indice = elementosAtivos?.[0]?.index ?? -1;
+            destacarDiaPrevisao(indice);
+            if (indice >= 0) document.getElementById("publicForecastMap")?.dispatchEvent(new CustomEvent("dia-do-grafico", { detail: indice }));
         };
         opcoes.onHover = tratar;
         opcoes.onClick = tratar;
@@ -768,22 +776,52 @@
         const mapa = document.getElementById("publicForecastMap");
         if (!mapa) return;
         const detalhe = document.getElementById("publicWindDay");
-        function mostrarVento(indice) {
-            if (detalhe && dias[indice] && window.VentoView) {
-                detalhe.textContent = formatarDataCurta(dias[indice].data) + " · " + window.VentoView.detalheDia(dias[indice]);
+        const botoes = [...mapa.querySelectorAll("[data-forecast-index]")];
+        const anterior = document.getElementById("forecastAnterior");
+        const proximo = document.getElementById("forecastProximo");
+        function selecionar(indice, revelar = false) {
+            const dia = dias[indice];
+            if (!dia) return;
+            if (mapa.dataset.dia !== String(indice)) {
+                mapa.dataset.dia = String(indice);
+                anterior.disabled = indice === 0;
+                proximo.disabled = indice === dias.length - 1;
+                for (const botao of botoes) botao.setAttribute("aria-pressed", String(botao === botoes[indice]));
+                if (detalhe && window.VentoView) {
+                    const data = document.createElement("strong");
+                    data.textContent = diaSemana(dia.data) + " " + formatarDataCurta(dia.data);
+                    detalhe.replaceChildren(data, document.createTextNode(window.VentoView.detalheDia(dia)));
+                }
+            }
+            if (revelar) {
+                const alvo = botoes[indice].getBoundingClientRect();
+                const area = mapa.getBoundingClientRect();
+                const inicio = mapa.firstElementChild.getBoundingClientRect().right + 6;
+                if (alvo.left < inicio) mapa.scrollLeft += alvo.left - inicio;
+                else if (alvo.right > area.right - 6) mapa.scrollLeft += alvo.right - area.right + 6;
             }
         }
-        mostrarVento(0);
-        mapa.querySelectorAll("[data-forecast-index]").forEach(botao => {
-            const ativar = () => {
-                const indice = Number(botao.dataset.forecastIndex);
-                mostrarVento(indice);
-                destacarDiaPrevisao(indice);
-                window.ClimateChartSync?.sincronizarIndice(GRUPO_PREVISAO_QUINZE_DIAS, indice, dias[indice]?.data);
-            };
-            botao.addEventListener("pointerenter", ativar);
-            botao.addEventListener("focus", ativar);
-            botao.addEventListener("click", ativar);
+        function ativar(indice, revelar = false) {
+            selecionar(indice, revelar);
+            destacarDiaPrevisao(indice);
+            window.ClimateChartSync?.sincronizarIndice(GRUPO_PREVISAO_QUINZE_DIAS, indice, dias[indice].data);
+        }
+        selecionar(0);
+        anterior.onclick = () => ativar(Number(mapa.dataset.dia) - 1, true);
+        proximo.onclick = () => ativar(Number(mapa.dataset.dia) + 1, true);
+        mapa.addEventListener("dia-do-grafico", evento => selecionar(evento.detail, true));
+        botoes.forEach((botao, indice) => {
+            botao.addEventListener("pointerenter", evento => {
+                if (evento.pointerType === "mouse") ativar(indice);
+            });
+            botao.addEventListener("focus", () => ativar(indice, true));
+            botao.addEventListener("click", () => ativar(indice, true));
+            botao.addEventListener("keydown", evento => {
+                const destino = { ArrowLeft: indice - 1, ArrowRight: indice + 1, Home: 0, End: botoes.length - 1 }[evento.key];
+                if (destino === undefined) return;
+                evento.preventDefault();
+                botoes[destino]?.focus({ preventScroll: true });
+            });
         });
         mapa.addEventListener("pointerleave", limparDestaquePrevisao);
         mapa.addEventListener("focusout", evento => {
@@ -813,7 +851,12 @@
     }
 
     function formatarValor(valor, unidade, casasDecimais) {
-        return valor === null ? "--" : `${valor.toFixed(casasDecimais)}${unidade}`;
+        return valor === null ? "--" : `${valor.toFixed(casasDecimais).replace(".", ",")}${unidade}`;
+    }
+
+    function diaSemana(valor) {
+        const data = new Date(`${String(valor || "").slice(0, 10)}T12:00:00`);
+        return ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][data.getDay()] || "";
     }
 
     function formatarDataCurta(valor) {

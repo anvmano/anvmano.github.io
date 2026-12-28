@@ -32,12 +32,12 @@
 
     function estatisticas(resumo, fuso, data, dia) {
         const { minima, maxima, media, rajada, predominantes } = resumo;
-        const extremo = ponto => ponto ? `${velocidade(ponto.valor)} às ${vento.horaLocal(ponto.horario, fuso)}` : "Indisponível";
+        const extremo = ponto => ponto ? `${velocidade(ponto.valor)} <small>às ${vento.horaLocal(ponto.horario, fuso)}</small>` : "Indisponível";
         // Um máximo diário pode diferir do maior ponto horário. Nesse caso não inferir a hora.
         const pico = (ponto, diario, rajada = false) => {
             if (Number.isFinite(diario) && diario !== ponto?.valor) return velocidade(diario);
             if (!rajada || !ponto) return extremo(ponto);
-            return `${velocidade(ponto.valor)} · ${vento.intervalo(ponto.horario, fuso)}`;
+            return `${velocidade(ponto.valor)} <small>${vento.intervalo(ponto.horario, fuso)}</small>`;
         };
         return `<div class="wind-history"><h3>${data ? "Vento em " + data : "Últimas 24 horas"}</h3><dl class="wind-stats">
             <div><dt>Mínima</dt><dd>${extremo(minima)}</dd></div>
@@ -173,7 +173,7 @@
         if (grupo !== "publico" || !document.getElementById("publicApp")?.hidden) atualizarChip(info);
         const temSerie = pontos.some(p => Number.isFinite(p.velocidadeVento) || Number.isFinite(p.rajadaVento));
         const periodo = data ? `em ${data}, de 00h a 23h` : "nas últimas 24 e próximas 12 horas";
-        raiz.innerHTML = `<details class="wind-panel">
+        raiz.innerHTML = `<details class="wind-panel" data-periodo="${data ? "historico" : "agora"}">
             <summary>
                 <span class="wind-title">${info.titulo}</span>
                 ${info.conteudo}
@@ -184,7 +184,7 @@
                 ${estatisticas(resumo, dados.fusoHorario, data, dados.dia)}
                 ${temSerie ? `<div class="chart-card chart-card--wide"><span class="chart-label">Vento e rajadas · km/h</span>
                     <canvas class="plot" id="${id}" role="img" aria-label="Vento e rajadas ${periodo}"></canvas></div>
-                    <p>${data ? `${data} · 00h–23h · hora local` : "Linha contínua · últimas 24h &nbsp; Linha tracejada · previsão de 12h"}</p>` : "<p>Gráfico horário indisponível</p>"}
+                    <p class="wind-key">${data ? `${data} · 00h–23h · hora local` : "<span>Últimas 24h</span><span>Previsão de 12h</span>"}</p>` : "<p>Gráfico horário indisponível</p>"}
             </div></details>`;
         const painel = raiz.querySelector(".wind-panel");
         painel.open = aberto;

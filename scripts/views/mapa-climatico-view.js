@@ -162,7 +162,9 @@
         );
         if (grupos[modo].includes(anterior)) camada.value = anterior;
         el("Janela").hidden = modo === "agora";
-        el("Janela").firstChild.textContent = modo === "hora" ? "Horário de Brasília" : "Dia local";
+        el("Fuso").textContent = modo === "hora" ? "Horário de Brasília" : "Dia local";
+        el("Anterior").setAttribute("aria-label", modo === "hora" ? "Horário anterior" : "Dia anterior");
+        el("Proximo").setAttribute("aria-label", modo === "hora" ? "Próximo horário" : "Próximo dia");
         atualizarInstantes();
     }
 
@@ -202,68 +204,124 @@
         return item;
     }
 
+    let ordem = 0;
+    let rolagemLista = 0;
+    let focoOrigem;
+    let colorir = () => "#75dcff";
+
+    function fecharDetalhes() {
+        const id = selecionada?.id;
+        selecionada = null;
+        el("Cidade").value = "";
+        el("Cidade").oninput();
+        renderizar();
+        el("Detalhe").scrollTop = rolagemLista;
+        const origem = focoOrigem && document.querySelector(focoOrigem + '[data-cidade="' + id + '"]');
+        (origem || el("Cidade")).focus();
+    }
+
     function detalhes() {
         const painel = el("Detalhe");
         const cidade = selecionada;
         const k = camada.value;
-        const lista = document.createElement("dl");
+        const cabeca = document.createElement("div");
+        cabeca.className = "mapa-cabeca";
+        const acao = texto("button", cidade ? "Fechar ×" : ["A–Z", "Maior valor ↓", "Menor valor ↑"][ordem]);
+        cabeca.append(texto("h2", cidade?.rotulo || "Capitais"), acao);
+        painel.replaceChildren(cabeca);
         if (!cidade) {
-            painel.replaceChildren(
-                texto("h2", "Capitais"),
-                texto("p", "Selecione uma capital ou amplie para consultar outros municípios.")
-            );
+            const ordenavel = !k.startsWith("direcao") && k !== "codigoTempo";
+            acao.hidden = !ordenavel;
+            acao.setAttribute("aria-label", "Ordem das capitais. " + acao.textContent + ". Alterar ordem");
+            acao.onclick = () => {
+                ordem = (ordem + 1) % 3;
+                painel.scrollTop = 0;
+                detalhes();
+                painel.querySelector("button").focus({ preventScroll: true });
+            };
+            const linhas = capitais.map((c) => ({ c, v: leitura(c)[k] }));
+            if (ordem && ordenavel) {
+                linhas.sort((a, b) => {
+                    if (a.v == null || b.v == null) return Number(a.v == null) - Number(b.v == null);
+                    return ordem === 1 ? b.v - a.v : a.v - b.v;
+                });
+            }
             const opcoes = document.createElement("div");
             opcoes.className = "mapa-lista";
-            for (const c of capitais) {
+            for (const { c, v } of linhas) {
                 const botao = document.createElement("button");
-                botao.append(texto("span", c.nome), texto("b", valor(k, leitura(c)[k])));
-                botao.onclick = () => selecionar(c);
+                botao.dataset.cidade = c.id;
+                botao.style.setProperty("--indicador", colorir(v));
+                botao.append(texto("small", c.uf), texto("span", c.nome), texto("b", valor(k, v)));
+                botao.onclick = () => selecionar(c, false, ".mapa-lista button");
                 opcoes.append(botao);
             }
-            painel.append(opcoes);
+            painel.append(texto("p", "Amplie o mapa para ver outros municípios."), opcoes);
             return;
         }
         const { clima, ar } = cache.obter(cidade);
         const fuso = clima?.dados.fusoHorario;
         const dados = leitura(cidade);
-        const fechar = texto("button", "×");
-        fechar.setAttribute("aria-label", "Fechar detalhes");
-        fechar.onclick = () => {
-            selecionada = null;
-            renderizar();
-            el("Cidade").focus();
-        };
-        painel.replaceChildren(fechar, texto("h2", cidade.rotulo));
+        acao.setAttribute("aria-label", "Fechar detalhes de " + cidade.nome);
+        acao.onclick = fecharDetalhes;
         if (cache.carregando(cidade)) painel.append(texto("p", "Consultando…"));
-        if (!clima && !ar && !cache.carregando(cidade))
-            painel.append(texto("p", "Dados indisponíveis. Tente atualizar os pendentes."));
-        if (clima) {
-            const local =
-                periodo.value === "hora" && instante.value
-                    ? hora(instante.value, fuso) + " locais"
-                    : "Atualização às " + hora(clima.dados.atualizadoEm, fuso) + " locais";
-            painel.append(texto("p", local + (cache.vencido(cidade, "clima") ? " · desatualizado" : "")));
+        if (!clima && !ar) {
+            if (!cache.carregando(cidade))
+                painel.append(texto("p", "Sem dados para esta cidade. Use Atualizar para tentar de novo."));
+            return;
         }
-        if (!ar || cache.vencido(cidade, "ar"))
+        const local =
+            periodo.value === "hora" && instante.value && fuso
+                ? new Date(instante.value).toLocaleString("pt-BR", {
+                      timeZone: fuso,
+                      day: "2-digit",
+                      month: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                  }) + " · hora local"
+                : periodo.value === "dia"
+                  ? instante.selectedOptions[0]?.textContent
+                  : "";
+        if (local) painel.append(texto("p", local));
+        if (clima && (!local || cache.vencido(cidade, "clima"))) {
+            painel.append(
+                texto(
+                    "p",
+                    "Clima às " +
+                        hora(clima.dados.atualizadoEm, fuso) +
+                        " locais" +
+                        (cache.vencido(cidade, "clima") ? " · desatualizado" : "")
+                )
+            );
+        }
+        if ((!ar && !cache.carregando(cidade)) || (ar && cache.vencido(cidade, "ar")))
             painel.append(texto("p", ar ? "AQI desatualizado" : "AQI indisponível"));
-        painel.append(texto("h3", titulo(k)), texto("strong", valor(k, dados[k])));
+        const principal = document.createElement("div");
+        principal.className = "mapa-valor";
+        principal.style.setProperty("--indicador", colorir(dados[k]));
+        principal.append(texto("h3", titulo(k)), texto("strong", valor(k, dados[k])));
+        painel.append(principal);
+        const lista = document.createElement("dl");
         for (const chave of grupos[periodo.value]) {
             if (chave !== k) lista.append(texto("dt", titulo(chave)), texto("dd", valor(chave, dados[chave])));
         }
         painel.append(lista);
     }
 
-    async function selecionar(cidade, aproximar = false) {
+    async function selecionar(cidade, aproximar = false, origem = null) {
+        if (!selecionada) rolagemLista = el("Detalhe").scrollTop;
+        focoOrigem = origem;
         selecionada = cidade;
         el("Aviso").textContent = "";
         el("Cidade").value = cidade.rotulo;
-        if (aproximar) mapa.setView(cidade.ponto, Math.max(mapa.getZoom(), 9), { animate: false });
+        if (aproximar) mapa.setView(cidade.ponto, Math.max(mapa.getZoom(), 9.75), { animate: false });
         await cache.pronto;
         if (!ativa || selecionada !== cidade) return;
         cache.atualizar([cidade], aoReceber);
         aoReceber();
         el("Detalhe").scrollTop = 0;
-        if (window.innerWidth < 851) el("Detalhe").scrollIntoView({ block: "center" });
+        if (origem) el("Detalhe").querySelector("button").focus({ preventScroll: true });
+        if (window.innerWidth < 851) el("Detalhe").scrollIntoView({ block: "nearest" });
     }
 
     function escala() {
@@ -280,41 +338,96 @@
             return () => "#75dcff";
         }
         legenda.hidden = false;
-        const cores = ["#87c8ff", "#62e3db", "#d8ec93", "#ffd078", "#ff9581"];
+        const cores = ["chuva", "precipitacao", "pancadas", "umidade", "probabilidadeChuva"].includes(k)
+            ? ["#b6c3d3", "#74e9cb", "#54d6fa", "#89acff", "#cea2ff"]
+            : ["#87c8ff", "#62e3db", "#d8ec93", "#ffd078", "#ff9581"];
         const barra = document.createElement("i");
         barra.style.background = "linear-gradient(90deg," + cores.join(",") + ")";
         legenda.append(texto("span", valor(k, min)), barra, texto("span", valor(k, max)));
         return (v) => (Number.isFinite(v) ? cores[Math.round(((v - min) / (max - min)) * 4)] : "#a7b4c8");
     }
 
+    // Escolher a posição mais próxima da sede que não cubra botões ou outros rótulos.
+    function posicionar(pos, largura, altura, tamanho, usadas, sedes, prioridade) {
+        let melhor = null;
+        let custo = Infinity;
+        const centro = Math.round(pos.y - altura / 2);
+        const opcoesY = new Set([centro, centro - altura - 4, centro + altura + 4]);
+        const alcance = prioridade ? 8 * altura : 42;
+        for (const outra of usadas) {
+            const acima = outra.y - altura - 3;
+            const abaixo = outra.y + outra.altura + 3;
+            if (Math.abs(centro - acima) < alcance) opcoesY.add(acima);
+            if (Math.abs(centro - abaixo) < alcance) opcoesY.add(abaixo);
+        }
+        for (const y of opcoesY) {
+            if (y < 3 || y + altura > tamanho.y - 17) continue;
+            const lados = Math.abs(centro - y) > altura / 2 + 4 ? [0, 1, -1, 2, -2] : [1, -1, 2, -2];
+            for (const lado of lados) {
+                const x = Math.round(
+                    Math.max(3, Math.min(tamanho.x - largura - 3, pos.x - largura / 2 + lado * (largura / 2 + 6)))
+                );
+                const fim = x + largura;
+                if (Math.abs(centro - y) < altura / 2 + 4 && pos.x >= x - 3 && pos.x <= fim + 3) continue;
+                if ((x < 58 && y < 102) || (x < 128 && y + altura > tamanho.y - 60)) continue;
+                if (
+                    usadas.some(
+                        (b) =>
+                            x < b.x + b.largura + 3 && fim + 3 > b.x && y < b.y + b.altura + 3 && y + altura + 3 > b.y
+                    )
+                )
+                    continue;
+                const distancia = Math.hypot(Math.max(x - pos.x, pos.x - fim, 0), (y + altura / 2 - pos.y) * 1.05);
+                if (distancia >= custo) continue;
+                const cobertas = sedes.filter(
+                    (p) => p.x > x - 4 && p.x < fim + 4 && p.y > y - 4 && p.y < y + altura + 4
+                ).length;
+                const peso = distancia + cobertas * 55;
+                if (peso < custo) {
+                    melhor = { x, y, largura };
+                    custo = peso;
+                }
+            }
+        }
+        return melhor;
+    }
+
     function desenhar() {
         pontos.clearLayers();
         const tamanho = mapa.getSize();
         const perto = mapa.getZoom() > nacional + 0.5;
-        const compacta = tamanho.x < 760 && !perto;
+        const compacta = tamanho.x < 780 && !perto;
         const usadas = [];
-        const colorir = escala();
+        colorir = escala();
         const litoral = ["RN", "PB", "PE", "AL", "SE"];
         const faixa = perto ? [] : litoral.map((uf) => capitais.find((c) => c.uf === uf));
+        const sedes = capitais.map((c) => mapa.latLngToContainerPoint(c.ponto));
         const candidatas = new Set([...faixa, selecionada, ...capitais]);
         if (perto) {
             const centro = mapa.getCenter();
             const area = mapa.getBounds();
             const visiveis = cidades.filter((c) => area.contains(c.ponto));
             visiveis.sort((a, b) => centro.distanceTo(a.ponto) - centro.distanceTo(b.ponto));
-            visiveis.forEach((c) => candidatas.add(c));
+            for (const c of visiveis) {
+                candidatas.add(c);
+                if (!c.capital && visiveis.length <= 180) sedes.push(mapa.latLngToContainerPoint(c.ponto));
+            }
         }
+        const limiteRotulos = Math.max(27, Math.ceil((tamanho.x * tamanho.y) / 6500));
         for (const c of candidatas) {
+            if (usadas.length >= limiteRotulos) break;
             if (!c || !mapa.getBounds().contains(c.ponto)) continue;
             const pos = mapa.latLngToContainerPoint(c.ponto);
             const destaque = c === selecionada;
             const comDados = c.capital || destaque;
             const v = comDados ? valor(camada.value, leitura(c)[camada.value], true) : "";
             const nome = compacta && c.capital ? c.uf : c.nome;
-            const largura = Math.ceil(nome.length * 6.3 + (v ? v.length * 7 + 8 : 0) + (compacta ? 10 : 17));
-            const altura = compacta ? 23 : 27;
-            // Os rótulos podem ser deslocados. A linha continua ancorada na sede.
-            const deslocamentos = comDados ? [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5] : [0, 1, -1];
+            const largura = Math.ceil(
+                nome.length * (compacta ? 8 : 6.9) +
+                    (v ? (camada.value === "codigoTempo" ? 23 : v.length * 7.3) + 8 : 0) +
+                    (compacta ? (tamanho.x > 500 ? 16 : 10) : 19)
+            );
+            const altura = compacta ? 25 : comDados ? 29 : 24;
             let caixa;
             // Dispor o trecho mais denso do litoral na ordem norte-sul.
             if (faixa.includes(c)) {
@@ -323,42 +436,27 @@
                 const y = origem.y + (litoral.indexOf(c.uf) - 2.5) * (altura + 3);
                 if (x > 50 && y > 0 && y + altura < tamanho.y - 16) caixa = { x, y, largura };
             }
-            for (const d of deslocamentos) {
-                if (caixa) break;
-                for (const lado of d ? [1, -1, 0, 2, -2] : [1, -1]) {
-                    const x = Math.max(
-                        2,
-                        Math.min(tamanho.x - largura - 2, pos.x - largura / 2 + lado * (largura / 2 + 5))
-                    );
-                    if (!d && x < pos.x + 3 && x + largura > pos.x - 3) continue;
-                    const y = pos.y - altura / 2 + d * (altura + 2);
-                    if (x < 1 || x + largura > tamanho.x || y < 1 || y + altura > tamanho.y - 15 || (x < 51 && y < 90))
-                        continue;
-                    if (
-                        usadas.some(
-                            (b) => x < b.x + b.largura + 2 && x + largura + 2 > b.x && Math.abs(y - b.y) < altura + 2
-                        )
-                    )
-                        continue;
-                    caixa = { x, y, largura };
-                    break;
-                }
-                if (caixa) break;
-            }
+            caixa ??= posicionar(pos, largura, altura, tamanho, usadas, sedes, comDados);
             if (!caixa && !comDados) continue;
             const cor = comDados ? colorir(leitura(c)[camada.value]) : "#70ddff";
             L.circleMarker(c.ponto, {
-                radius: comDados ? 3 : 2,
-                color: cor,
+                radius: comDados ? 4 : 2,
+                color: "#102438",
+                fillColor: cor,
                 weight: 1,
                 fillOpacity: 1,
                 interactive: false,
             }).addTo(pontos);
             if (!caixa) continue;
-            usadas.push(caixa);
+            usadas.push({ ...caixa, altura });
             const ancora = mapa.containerPointToLatLng([caixa.x, caixa.y]);
-            if (faixa.includes(c) || Math.abs(caixa.y + altura / 2 - pos.y) > 1) {
-                L.polyline([c.ponto, mapa.containerPointToLatLng([caixa.x + largura / 2, caixa.y + altura / 2])], {
+            if (
+                faixa.includes(c) ||
+                Math.abs(caixa.y + altura / 2 - pos.y) > (comDados ? 1 : 23) ||
+                Math.abs(caixa.x + largura / 2 - pos.x) > largura / 2 + 10
+            ) {
+                const bordaX = Math.max(caixa.x + 5, Math.min(caixa.x + largura - 5, pos.x));
+                L.polyline([c.ponto, mapa.containerPointToLatLng([bordaX, caixa.y + altura / 2])], {
                     color: cor,
                     weight: 1,
                     opacity: 0.65,
@@ -375,7 +473,9 @@
             botao.append(texto("span", nome));
             if (v) botao.append(texto("b", v));
             L.DomEvent.disableClickPropagation(botao);
-            botao.onclick = () => selecionar(c);
+            botao.dataset.cidade = c.id;
+            botao.classList.toggle("sem-dados", !comDados);
+            botao.onclick = () => selecionar(c, false, ".mapa-pino");
             const icon = L.divIcon({
                 className: "mapa-rotulo",
                 html: botao,
@@ -398,23 +498,25 @@
         else if (faltas) mensagens.push(faltas + " com dados ausentes ou antigos");
         else mensagens.push("Consulta às " + hora(Math.min(...locais.map((c) => cache.obter(c).clima.coleta))));
         if (!cache.persistente) mensagens.push("Cache apenas nesta página");
-        el("Estado").textContent = mensagens.join(" · ");
+        const status = mensagens.join(" · ");
+        if (el("Estado").textContent !== status) el("Estado").textContent = status;
+        el("Estado").toggleAttribute("data-alerta", bloqueado || (!carregando && faltas > 0));
         el("Atualizar").disabled = !!(bloqueado || carregando || !faltas);
     }
 
     function renderizar() {
         if (!ativa) return;
         const foco = document.activeElement;
-        const rotulo = foco.closest(".mapa-pino")?.querySelector("span")?.textContent;
-        const indice = [...el("Detalhe").querySelectorAll("button")].indexOf(foco);
+        const id = foco.dataset.cidade;
+        const origem = foco.matches(".mapa-pino") ? ".mapa-pino" : ".mapa-lista button";
+        const acao = foco.closest(".mapa-cabeca");
+        el("Anterior").disabled = instante.selectedIndex <= 0;
+        el("Proximo").disabled = instante.selectedIndex >= instante.options.length - 1;
         desenhar();
         detalhes();
         estado();
-        if (rotulo)
-            [...el("Base").querySelectorAll(".mapa-pino")]
-                .find((b) => b.firstChild.textContent === rotulo)
-                ?.focus({ preventScroll: true });
-        if (indice >= 0) el("Detalhe").querySelectorAll("button")[indice]?.focus({ preventScroll: true });
+        if (id) document.querySelector(origem + '[data-cidade="' + id + '"]')?.focus({ preventScroll: true });
+        if (acao) el("Detalhe").querySelector("button")?.focus({ preventScroll: true });
     }
 
     function aoReceber() {
@@ -431,7 +533,7 @@
     function brasil() {
         selecionada = null;
         el("Cidade").value = "";
-        el("Aviso").textContent = "";
+        el("Cidade").oninput();
         mapa.fitBounds(limites, { padding: margem(), animate: false });
         renderizar();
     }
@@ -467,7 +569,7 @@
         L.control.zoom({ zoomInTitle: "Aproximar", zoomOutTitle: "Afastar" }).addTo(mapa);
         L.geoJSON(window.GeografiaBrasil.malha, {
             interactive: false,
-            style: { color: "#4d7494", weight: 1, fillColor: "#1a3c53", fillOpacity: 1 },
+            style: { color: "#5783a0", weight: 1, fillColor: "#193c52", fillOpacity: 1 },
         }).addTo(mapa);
         pontos = L.layerGroup().addTo(mapa);
         definirPeriodo();
@@ -482,6 +584,18 @@
         });
         new ResizeObserver(ajustar).observe(el("Base"));
         el("Brasil").onclick = brasil;
+        for (const [id, delta] of [
+            ["Anterior", -1],
+            ["Proximo", 1],
+        ]) {
+            el(id).onclick = () => {
+                instante.selectedIndex += delta;
+                renderizar();
+            };
+        }
+        el("Painel").addEventListener("keydown", (evento) => {
+            if (evento.key === "Escape" && selecionada && evento.target !== el("Cidade")) fecharDetalhes();
+        });
         el("Atualizar").onclick = atualizar;
         periodo.onchange = () => {
             definirPeriodo();
@@ -492,7 +606,12 @@
         entrada.oninput = () => {
             el("Aviso").textContent = "";
             const busca = normalizar(entrada.value);
-            const opcoes = busca ? cidades.filter((c) => c.busca.includes(busca)).slice(0, 30) : capitais;
+            const opcoes = busca
+                ? cidades
+                      .filter((c) => c.busca.includes(busca))
+                      .sort((a, b) => Number(b.busca.startsWith(busca)) - Number(a.busca.startsWith(busca)))
+                      .slice(0, 30)
+                : capitais;
             el("Sugestoes").replaceChildren(...opcoes.map((c) => new Option(c.rotulo, c.rotulo)));
         };
         entrada.oninput();

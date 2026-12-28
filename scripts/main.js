@@ -286,7 +286,7 @@ async function abrirMapa() {
             ...["assets/leaflet/leaflet.js", "assets/mapa/brasil.js", "scripts/data/mapa-cache.js"]
                 .map(url => ClimateAssets.carregarScriptUmaVez(url + "?v=20261227-1"))
         ]);
-        await ClimateAssets.carregarScriptUmaVez("scripts/views/mapa-climatico-view.js?v=20261227-1");
+        await ClimateAssets.carregarScriptUmaVez("scripts/views/mapa-climatico-view.js?v=20261227-10");
         if (modoPublicoAtivo || ClimateUI.getActiveTabName() !== "Tab4") return;
         document.getElementById("mapaPainel").hidden = false;
         aviso.hidden = true;
