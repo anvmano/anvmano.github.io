@@ -13,7 +13,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-    <link href="style.css?v=20261227-7" rel="stylesheet" />
+    <link href="style.css?v=20261227-9" rel="stylesheet" />
     <link rel="preload" href="styles/chat.css?v=20260922-5" as="style" onload="this.onload=null;this.rel='stylesheet'" />
     <noscript><link href="styles/chat.css?v=20260922-5" rel="stylesheet" /></noscript>
 </head>
@@ -146,7 +146,7 @@
     <main class="app-body" id="privateApp" hidden>
         <h1 class="visually-hidden">Estação Climática</h1>
         <div class="tab-toolbar">
-            <nav class="tab-nav" role="tablist" aria-label="Ambientes monitorados">
+            <nav class="tab-nav" role="tablist" aria-label="Painéis da estação">
                 <button class="tablink active" id="tabEstacao" type="button" role="tab" aria-selected="true" aria-controls="Tab0" tabindex="0" data-tab-target="Tab0">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/><circle cx="12" cy="12" r="4"/></svg>
                     Estação
@@ -162,6 +162,10 @@
                 <button class="tablink" id="tabAquario" type="button" role="tab" aria-selected="false" aria-controls="Tab3" tabindex="-1" data-tab-target="Tab3">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                     Aquário
+                </button>
+                <button class="tablink" id="tabMapa" type="button" role="tab" aria-selected="false" aria-controls="Tab4" tabindex="-1" data-tab-target="Tab4">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15"/></svg>
+                    Mapa
                 </button>
             </nav>
 
@@ -406,6 +410,34 @@
                     <div class="table-wrapper" id="dataAquario"></div>
                 </section>
             </div>
+            <div class="tabcontent" id="Tab4" role="tabpanel" aria-labelledby="tabMapa" hidden>
+                <p id="mapaCarregando" role="status">Preparando mapa do Brasil…</p>
+                <button id="mapaRepetir" class="toolbar-button" type="button" hidden>Tentar novamente</button>
+                <section class="mapa" id="mapaPainel" aria-label="Clima do Brasil" hidden>
+                    <form class="mapa-busca" id="mapaBusca">
+                        <input type="search" aria-label="Município e UF" placeholder="Buscar município ou UF" list="mapaSugestoes" id="mapaCidade" autocomplete="off" required />
+                        <datalist id="mapaSugestoes"></datalist>
+                        <button>Consultar</button>
+                        <button type="button" id="mapaBrasil">Ver Brasil</button>
+                    </form>
+                    <span id="mapaAviso" role="status"></span>
+                    <div class="mapa-controles">
+                        <label>Período<select id="mapaPeriodo"><option value="agora">Agora</option><option value="hora">Por hora</option><option value="dia">Até 15 dias</option></select></label>
+                        <label id="mapaJanela" hidden>Horário<select id="mapaInstante"></select></label>
+                        <label>Camada<select id="mapaCamada"></select></label>
+                        <button type="button" id="mapaAtualizar">Atualizar pendentes</button>
+                    </div>
+                    <div id="mapaLegenda"></div>
+                    <div class="mapa-grade">
+                        <div id="mapaBase" aria-label="Mapa interativo do Brasil"></div>
+                        <aside id="mapaDetalhe" aria-label="Detalhes do município"></aside>
+                    </div>
+                    <div class="mapa-rodape">
+                        <span id="mapaEstado" role="status"></span>
+                        <span>Estimativas · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> · Ar via CAMS · Malha IBGE 2022 · <a href="https://github.com/kelvins/municipios-brasileiros" target="_blank" rel="noopener">Municípios</a></span>
+                    </div>
+                </section>
+            </div>
         </div>
     </main>
 
@@ -453,8 +485,8 @@
         setInterval(updateClock, 1000);
     </script>
 
-    <script defer src="scripts/config.js?v=20261227-2"></script>
-    <script defer src="scripts/runtime-loader.js?v=20261227-3"></script>
+    <script defer src="scripts/config.js?v=20261227-9"></script>
+    <script defer src="scripts/runtime-loader.js?v=20261227-9"></script>
     <script defer src="scripts/schemas/contracts.js?v=20260922-3"></script>
     <script defer src="scripts/data/data-utils.js?v=20261227-1"></script>
     <script defer src="scripts/data/data-quality.js?v=20261023-3"></script>
@@ -470,8 +502,8 @@
     <script defer src="scripts/firebase-service.js?v=20261206-1"></script>
     <script defer src="scripts/auth/auth-service.js?v=20260623-1"></script>
     <script defer src="scripts/external/browser-location-service.js?v=20261210-1"></script>
-    <script defer src="scripts/external/external-weather-service.js?v=20261227-4"></script>
-    <script defer src="scripts/ui/ui.js?v=20261227-7"></script>
+    <script defer src="scripts/external/external-weather-service.js?v=20261227-9"></script>
+    <script defer src="scripts/ui/ui.js?v=20261227-9"></script>
     <script defer src="scripts/charts/zoom.js?v=20261209-2"></script>
     <script defer src="scripts/reports/pdf-report.js?v=20261124-3"></script>
     <script defer src="scripts/chat.js?v=20261124-3"></script>
@@ -484,7 +516,7 @@
     <script defer src="scripts/views/vento-view.js?v=20261227-6"></script>
     <script defer src="scripts/views/estacao-view.js?v=20261227-6"></script>
     <script defer src="scripts/views/public-weather-view.js?v=20261227-7"></script>
-    <script defer src="scripts/main.js?v=20261227-6"></script>
+    <script defer src="scripts/main.js?v=20261227-9"></script>
 </body>
 
 </html>

@@ -174,14 +174,14 @@
 
     function configurarAbas(abaPadrao = "Tab1", aoAbrir = null) {
         aoAbrirAba = aoAbrir;
-        const botoesAbas = document.querySelectorAll(".tablink[data-tab-target]");
+        const botoesAbas = Array.from(document.querySelectorAll(".tablink[data-tab-target]")).filter(botao => !botao.hidden);
         botoesAbas.forEach(botao => {
             botao.addEventListener("click", () => abrirAba(botao.dataset.tabTarget, botao));
             botao.addEventListener("keydown", evento => navegarAbasPorTeclado(evento, botoesAbas));
         });
 
         const abaArmazenada = obterAbaArmazenada();
-        const abaInicial = abaArmazenada && document.getElementById(abaArmazenada) ? abaArmazenada : abaPadrao;
+        const abaInicial = abaArmazenada && botoesAbas.some(botao => botao.dataset.tabTarget === abaArmazenada) ? abaArmazenada : abaPadrao;
         abrirAba(abaInicial);
     }
 
@@ -259,7 +259,7 @@
     }
 
     function deveIgnorarDeslizeAbas(destino) {
-        const areaInterativaExplicita = destino?.closest?.(".table-wrapper, .weekly-heatmap, .hourly-heatmap, .calendar-heatmap");
+        const areaInterativaExplicita = destino?.closest?.("#Tab4, .table-wrapper, .weekly-heatmap, .hourly-heatmap, .calendar-heatmap");
         if (areaInterativaExplicita) return true;
 
         let elemento = destino instanceof Element ? destino : null;

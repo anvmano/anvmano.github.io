@@ -36,6 +36,7 @@
     };
 
     window.AppConfig = {
+        mapaAtivo: true,
         firebase: {
             sdkVersion: versaoSdkFirebase,
             appUrl: `https://www.gstatic.com/firebasejs/${versaoSdkFirebase}/firebase-app.js`,

@@ -180,7 +180,7 @@
         url.searchParams.set("daily", "temperature_2m_max,temperature_2m_min,sunrise,sunset,daylight_duration,uv_index_max,precipitation_probability_max,precipitation_sum,weather_code,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant");
 
         const resposta = await fetch(url, { signal });
-        if (!resposta.ok) throw new Error("Não foi possível consultar o clima externo.");
+        if (!resposta.ok) throw erroConsulta(resposta, "Não foi possível consultar o clima externo.");
         return resposta.json();
     }
 
@@ -213,7 +213,40 @@
         };
     }
 
-    async function buscarQualidadeAr(latitude, longitude) {
+    function erroConsulta(resposta, mensagem) {
+        const erro = new Error(mensagem);
+        if (resposta.status === 429) {
+            const espera = resposta.headers?.get("Retry-After");
+            erro.retomarEm = (Number(espera) > 0 ? Date.now() + Number(espera) * 1000 : Date.parse(espera)) || Date.now() + 60000;
+        }
+        return erro;
+    }
+
+    // Mesmo conjunto de campos da consulta individual. Cada fonte pode ser revalidada separadamente.
+    async function buscarLoteMapa(cidades, fonte, signal) {
+        const lat = cidades.map(c => c.lat).join(",");
+        const lon = cidades.map(c => c.lon).join(",");
+        const resposta = fonte === "clima"
+            ? await buscarClima(lat, lon, 13, signal)
+            : await buscarQualidadeAr(lat, lon, signal);
+        const lista = Array.isArray(resposta) ? resposta : [resposta];
+        if (lista.length !== cidades.length) throw new Error("Quantidade inesperada de localidades.");
+        return lista.map((item, i) => {
+            if (!item?.current?.time || item.error || (item.location_id != null && item.location_id !== i)) return null;
+            if (fonte === "clima") {
+                return normalizarRespostaPublica({ clima: item, origem: { rotulo: cidades[i].rotulo } });
+            }
+            const ar = normalizarTemposApi(item);
+            return {
+                valor: numeroOuNulo(ar.current.us_aqi),
+                horarios: ar.hourly?.time || [],
+                serie: normalizarSerie(ar.hourly?.us_aqi),
+                horario: ar.current.time
+            };
+        });
+    }
+
+    async function buscarQualidadeAr(latitude, longitude, signal) {
         const url = new URL(configuracao().openMeteoAirQualityUrl);
         url.searchParams.set("latitude", latitude);
         url.searchParams.set("longitude", longitude);
@@ -224,8 +257,8 @@
         url.searchParams.set("current", "us_aqi");
         url.searchParams.set("hourly", "us_aqi");
 
-        const resposta = await fetch(url);
-        if (!resposta.ok) throw new Error("Não foi possível consultar AQI externo.");
+        const resposta = await fetch(url, { signal });
+        if (!resposta.ok) throw erroConsulta(resposta, "Não foi possível consultar AQI externo.");
         return resposta.json();
     }
 
@@ -479,5 +512,6 @@
         buscarPorCoordenadas,
         buscarVentoAtual,
         buscarHistoricoVento,
+        buscarLoteMapa,
     };
 })();

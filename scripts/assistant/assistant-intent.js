@@ -805,6 +805,7 @@
     }
 
     function obterAmbientePorAbaAtiva(abaAtiva) {
+        if (abaAtiva === "Tab4") return AMBIENTES.estacao;
         return Object.values(AMBIENTES).find(ambiente => ambiente.activeTab === abaAtiva) || AMBIENTES.sala;
     }
 

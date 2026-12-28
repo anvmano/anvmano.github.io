@@ -136,6 +136,26 @@ try {
         await paginaChip.close();
     }
 
+    async function verificarAbasComESemMapa(pagina) {
+        for (const total of [5, 4]) {
+            const medidas = await pagina.evaluate(quantidade => {
+                document.getElementById("publicApp").hidden = true;
+                document.getElementById("privateApp").hidden = false;
+                const nav = document.querySelector(".tab-nav");
+                document.getElementById("tabMapa").hidden = quantidade === 4;
+                const botoes = Array.from(nav.querySelectorAll(".tablink:not([hidden])"));
+                const larguras = botoes.map(botao => botao.getBoundingClientRect().width);
+                return {
+                    total: botoes.length,
+                    colunas: getComputedStyle(nav).gridTemplateColumns.split(" ").length,
+                    uniformes: Math.min(...larguras) > 0 && Math.max(...larguras) - Math.min(...larguras) < 1,
+                    semCorte: nav.scrollWidth === nav.clientWidth && botoes.every(b => b.scrollWidth <= b.clientWidth),
+                };
+            }, total);
+            verificar.deepEqual(medidas, { total, colunas: total, uniformes: true, semCorte: true });
+        }
+    }
+
     const paginaTablet = await navegador.newPage({ viewport: { width: 768, height: 1024 } });
     await paginaTablet.goto(`http://127.0.0.1:${porta}/`, { waitUntil: "domcontentloaded" });
     const layoutTablet = await paginaTablet.evaluate(() => {
@@ -145,12 +165,11 @@ try {
         const caixaAbas = abas?.getBoundingClientRect();
         const caixaToolbar = document.querySelector(".toolbar")?.getBoundingClientRect();
         return {
-            colunas: getComputedStyle(abas).gridTemplateColumns.split(" ").length,
             semCorte: abas?.scrollWidth === abas?.clientWidth,
             abasAntesDoToolbar: (caixaAbas?.bottom ?? 0) <= (caixaToolbar?.top ?? 0),
         };
     });
-    verificar.equal(layoutTablet.colunas, 4, "Tablet deve manter quatro abas equivalentes.");
+    await verificarAbasComESemMapa(paginaTablet);
     verificar.equal(layoutTablet.semCorte, true, "Abas não podem ser cortadas no tablet.");
     verificar.equal(layoutTablet.abasAntesDoToolbar, true, "Tablet deve posicionar toolbar abaixo das abas.");
     await paginaTablet.close();
@@ -163,14 +182,13 @@ try {
         const toolbar = document.querySelector(".toolbar")?.getBoundingClientRect();
         const grupoToolbar = document.querySelector(".toolbar-group");
         return {
-            colunas: getComputedStyle(document.querySelector(".tab-nav")).gridTemplateColumns.split(" ").length,
             larguraAbas: abas?.width ?? 0,
             larguraToolbar: toolbar?.width ?? 0,
             abasAntesDoToolbar: (abas?.bottom ?? 0) <= (toolbar?.top ?? 0),
             toolbarSemEstouro: grupoToolbar?.scrollWidth === grupoToolbar?.clientWidth,
         };
     });
-    verificar.equal(layoutPaisagem.colunas, 4, "Paisagem deve manter as quatro abas em colunas equivalentes.");
+    await verificarAbasComESemMapa(paginaPaisagem);
     verificar.ok(layoutPaisagem.abasAntesDoToolbar, "Em paisagem, abas e toolbar devem ocupar linhas separadas.");
     verificar.ok(Math.abs(layoutPaisagem.larguraAbas - layoutPaisagem.larguraToolbar) < 1, "Abas e toolbar devem usar toda a largura útil.");
     verificar.ok(layoutPaisagem.toolbarSemEstouro, "A toolbar em paisagem não deve criar rolagem horizontal.");

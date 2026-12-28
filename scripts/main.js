@@ -275,8 +275,35 @@ function renderizarDadosSala(dados) {
     });
 }
 
+async function abrirMapa() {
+    const aviso = document.getElementById("mapaCarregando");
+    const repetir = document.getElementById("mapaRepetir");
+    repetir.hidden = true;
+    aviso.textContent = "Preparando mapa do Brasil…";
+    try {
+        await Promise.all([
+            ClimateAssets.carregarCssUmaVez("assets/leaflet/leaflet.css"),
+            ...["assets/leaflet/leaflet.js", "assets/mapa/brasil.js", "scripts/data/mapa-cache.js"]
+                .map(url => ClimateAssets.carregarScriptUmaVez(url + "?v=20261227-1"))
+        ]);
+        await ClimateAssets.carregarScriptUmaVez("scripts/views/mapa-climatico-view.js?v=20261227-1");
+        if (modoPublicoAtivo || ClimateUI.getActiveTabName() !== "Tab4") return;
+        document.getElementById("mapaPainel").hidden = false;
+        aviso.hidden = true;
+        window.MapaClimatico.abrir();
+    } catch (erro) {
+        window.ClimateDiagnostics?.erro("Erro ao abrir o mapa.", erro);
+        aviso.hidden = false;
+        aviso.textContent = "Não foi possível abrir o mapa.";
+        repetir.hidden = false;
+        repetir.onclick = abrirMapa;
+    }
+}
+
 function renderizarPainelDaDataSelecionada() {
     if (modoPublicoAtivo) return;
+    if (ClimateUI.getActiveTabName() === "Tab4" && AppConfig.mapaAtivo) return abrirMapa();
+    window.MapaClimatico?.pausar();
     switch (ClimateUI.getActiveTabName()) {
         case "Tab0":
             if (renderEstacaoAgendado !== null) cancelAnimationFrame(renderEstacaoAgendado);
@@ -628,15 +655,20 @@ function inicializarDashboardInterno() {
     atualizarIndicadorAstronomico();
     if (dashboardInternoInicializado) {
         PublicWeatherView.ocultar();
+        if (AppConfig.mapaAtivo && ClimateUI.getActiveTabName() === "Tab4") abrirMapa();
         iniciarFirebaseProgressivo();
         return;
     }
 
     dashboardInternoInicializado = true;
     PublicWeatherView.ocultar();
+    const ordemAbas = ["Tab0", "Tab1", "Tab2", "Tab3"];
+    const botaoMapa = document.getElementById("tabMapa");
+    if (botaoMapa) botaoMapa.hidden = !AppConfig.mapaAtivo;
+    if (AppConfig.mapaAtivo) ordemAbas.push("Tab4");
     ClimateUI.setupTabs("Tab0", renderizarPainelDaDataSelecionada);
     ClimateUI.setupTabSwipe({
-        tabOrder: ["Tab0", "Tab1", "Tab2", "Tab3"]
+        tabOrder: ordemAbas
     });
     ClimateUI.setupDateControls({
         getSelectedDate: obterDataSelecionada,
@@ -663,8 +695,9 @@ function inicializarDashboardInterno() {
             activeTab: ClimateUI.getActiveTabName(),
             selectedDate: dataSelecionada,
             latestData: dadosMaisRecentes,
-            dadosClimaExterno: EstacaoView.obterDadosExternosAtuais?.()
-                || { origem: EstacaoView.obterPontoConsultaClima?.() || null },
+            dadosClimaExterno: ClimateUI.getActiveTabName() === "Tab4"
+                ? { origem: window.MapaClimatico?.origemSelecionada() || null }
+                : EstacaoView.obterDadosExternosAtuais?.() || { origem: EstacaoView.obterPontoConsultaClima?.() || null },
         })
     });
     ClimateAssets.executarQuandoOcioso(() => {
@@ -678,6 +711,7 @@ function inicializarDashboardInterno() {
 
 function inicializarModoPublico(usuario, usuarioInterno) {
     modoPublicoAtivo = true;
+    window.MapaClimatico?.pausar();
     eventosSolaresPublicos = null;
     pararFirebaseInterno();
     PublicWeatherView.atualizarUsuario(usuario, usuarioInterno);

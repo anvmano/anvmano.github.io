@@ -73,7 +73,7 @@
     }
 
     function obterRotuloAba(idAba) {
-        return { Tab0: "Estação", Tab1: "Sala", Tab2: "Quarto", Tab3: "Aquário" }[idAba] || idAba || "--";
+        return { Tab0: "Estação", Tab1: "Sala", Tab2: "Quarto", Tab3: "Aquário", Tab4: "Mapa" }[idAba] || idAba || "--";
     }
 
     function obterDatasUnicas(datas) {
